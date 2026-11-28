@@ -4,7 +4,6 @@
 #include "strafe/input.h"
 #include "strafe/renderer.h"
 #include "strafe/renderer/camera.h"
-#include "strafe/renderer/texture_loader.h"
 #include "strafe/resources.h"
 
 #include <cmath>
@@ -27,9 +26,10 @@ void cycleDebugView() {
   Renderer::setDebugView(next);
 }
 
-void drawObj(std::string_view path, renderer::MaterialId material, const Transform &transform) {
+void drawObj(std::string_view path, MaterialHandle material_handle, const Transform &transform) {
   const renderer::MeshId mesh = Resources::get(Resources::load<resources::Mesh>(path));
-  if (mesh.valid()) {
+  const renderer::MaterialId material = Resources::get(material_handle);
+  if (mesh.valid() && material.valid()) {
     Renderer::draw({.mesh = mesh, .material = material, .transform = transform});
   }
 }
@@ -40,39 +40,12 @@ bool Week3::onInit() {
   Input::bind("ToggleProjection", {input::Key::P, input::GamepadButton::North});
   Input::bind("CycleDebugView", {input::Key::D, input::GamepadButton::West});
 
-  if (auto tex = renderer::loadTexture("assets/textures/redead_grp.png")) {
-    redead_texture_ = *Renderer::createTexture(*tex, renderer::ColorSpace::Srgb);
-  }
-  if (auto tex = renderer::loadTexture("assets/textures/HeartPieceGrave.png")) {
-    grave_texture_ = *Renderer::createTexture(*tex, renderer::ColorSpace::Srgb);
-  }
-  if (auto tex = renderer::loadTexture("assets/textures/link_v2.png")) {
-    link_texture_ = *Renderer::createTexture(*tex, renderer::ColorSpace::Srgb);
-  }
-  if (auto tex = renderer::loadTexture("assets/textures/poe_grp.png")) {
-    poe_texture_ = *Renderer::createTexture(*tex, renderer::ColorSpace::Srgb);
-  }
-
-  if (auto tex = renderer::loadTexture("assets/textures/poe_collector_grp.png")) {
-    poe_collector_texture_ = *Renderer::createTexture(*tex, renderer::ColorSpace::Srgb);
-  }
-
-  const std::optional<gfx::ShaderId> lit = Renderer::loadShader("lit");
-
-  redead_material_ = *Renderer::createMaterial(*lit);
-  grave_material_ = *Renderer::createMaterial(*lit);
-  link_material_ = *Renderer::createMaterial(*lit);
-  poe_material_ = *Renderer::createMaterial(*lit);
-  poe_collector_material_ = *Renderer::createMaterial(*lit);
-  suzanne_material_ = *Renderer::createMaterial(*lit);
-
-  Renderer::setParam(redead_material_, "albedo", redead_texture_);
-  Renderer::setParam(grave_material_, "albedo", grave_texture_);
-  Renderer::setParam(link_material_, "albedo", link_texture_);
-  Renderer::setParam(poe_material_, "albedo", poe_texture_);
-  Renderer::setParam(poe_collector_material_, "albedo", poe_collector_texture_);
-  // Untextured, so albedo stays the default white and the tint is the colour.
-  Renderer::setParam(suzanne_material_, "tint", Vec4(0.8f, 0.8f, 0.8f, 1.0f));
+  redead_material_ = Resources::load<resources::Material>("assets/materials/redead.material");
+  grave_material_ = Resources::load<resources::Material>("assets/materials/grave.material");
+  link_material_ = Resources::load<resources::Material>("assets/materials/link.material");
+  poe_material_ = Resources::load<resources::Material>("assets/materials/poe.material");
+  poe_collector_material_ = Resources::load<resources::Material>("assets/materials/poe_collector.material");
+  suzanne_material_ = Resources::load<resources::Material>("assets/materials/suzanne.material");
   return true;
 }
 

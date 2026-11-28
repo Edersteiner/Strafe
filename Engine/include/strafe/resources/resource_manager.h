@@ -25,6 +25,9 @@ class Renderer;
 
 namespace strafe::resources {
 
+// Starts the paths of resources the engine makes rather than loads.
+inline constexpr std::string_view kBuiltinPrefix = "builtin:";
+
 // A texture is cached per color space, since the GPU image differs.
 struct TextureKey {
   std::string path;

@@ -1,8 +1,7 @@
 #pragma once
 
 #include "strafe/app.h"
-#include "strafe/renderer/material.h"
-#include "strafe/renderer/texture.h"
+#include "strafe/resources/handle.h"
 
 class Week3 : public strafe::App {
 public:
@@ -11,18 +10,12 @@ public:
   void onRender() override;
 
 private:
-  strafe::renderer::TextureId redead_texture_;
-  strafe::renderer::TextureId grave_texture_;
-  strafe::renderer::TextureId link_texture_;
-  strafe::renderer::TextureId poe_texture_;
-  strafe::renderer::TextureId poe_collector_texture_;
-
-  strafe::renderer::MaterialId redead_material_;
-  strafe::renderer::MaterialId grave_material_;
-  strafe::renderer::MaterialId link_material_;
-  strafe::renderer::MaterialId poe_material_;
-  strafe::renderer::MaterialId poe_collector_material_;
-  strafe::renderer::MaterialId suzanne_material_;
+  strafe::MaterialHandle redead_material_;
+  strafe::MaterialHandle grave_material_;
+  strafe::MaterialHandle link_material_;
+  strafe::MaterialHandle poe_material_;
+  strafe::MaterialHandle poe_collector_material_;
+  strafe::MaterialHandle suzanne_material_;
 
   bool perspective_ = true;
   // Drives the spin.

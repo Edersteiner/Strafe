@@ -1,4 +1,4 @@
-#include "strafe/renderer/obj_loader.h"
+#include "resources/importers/obj_importer.h"
 
 #include "strafe/core/log.h"
 #include "strafe/core/utils.h"
@@ -20,7 +20,7 @@
 
 #include <tiny_obj_loader.h>
 
-namespace strafe::renderer {
+namespace strafe::resources {
 
 namespace {
 // Parses the whole token as a number.
@@ -120,7 +120,7 @@ struct ObjFace {
 constexpr bool kUseTinyObjLoader = false;
 constexpr bool kDebugLog = false;
 
-std::optional<MeshData> loadFromObjCustom(const char *file_path) {
+std::optional<renderer::MeshData> importObjCustom(const char *file_path) {
   // Load file
   std::ifstream obj_file(utils::basePath() + file_path);
   if (!obj_file) {
@@ -304,7 +304,7 @@ std::optional<MeshData> loadFromObjCustom(const char *file_path) {
   }
 
   // Construct Mesh from parsed data
-  MeshData mesh{};
+  renderer::MeshData mesh{};
 
   // Each unique (pos, uv, nrm) triple becomes one GPU vertex,
   // this map remembers which triples were already emitted,
@@ -312,7 +312,7 @@ std::optional<MeshData> loadFromObjCustom(const char *file_path) {
   std::unordered_map<ObjVertex, uint32_t, ObjVertexHash> lookup;
 
   auto make_vertex = [&](const ObjVertex &ov) {
-    Vertex v{};
+    renderer::Vertex v{};
     v.position = fromGlm(vertex_positions[ov.pos_idx]);
     v.uv = ov.uv_idx >= 0 ? fromGlm(vertex_uvs[ov.uv_idx]) : Vec2();
     v.normal = ov.nrm_idx >= 0 ? fromGlm(vertex_normals[ov.nrm_idx]) : Vec3();
@@ -373,7 +373,7 @@ std::optional<MeshData> loadFromObjCustom(const char *file_path) {
   return mesh;
 }
 
-std::optional<MeshData> loadFromObjTiny(const char *file_path) {
+std::optional<renderer::MeshData> importObjTiny(const char *file_path) {
   tinyobj::attrib_t attrib;
 
   std::vector<tinyobj::shape_t> shapes;
@@ -407,17 +407,17 @@ std::optional<MeshData> loadFromObjTiny(const char *file_path) {
   const size_t uv_count = attrib.texcoords.size() / 2;
   const size_t normal_count = attrib.normals.size() / 3;
 
-  MeshData mesh{};
+  renderer::MeshData mesh{};
 
   for (const auto &shape : shapes) {
     // LoadObj triangulates by default
     for (size_t i = 0; i + 2 < shape.mesh.indices.size(); i += 3) {
-      std::array<Vertex, 3> triangle{};
+      std::array<renderer::Vertex, 3> triangle{};
       bool has_normals = true;
 
       for (size_t corner = 0; corner < 3; ++corner) {
         const tinyobj::index_t index = shape.mesh.indices[i + corner];
-        Vertex &vertex = triangle[corner];
+        renderer::Vertex &vertex = triangle[corner];
 
         // Check out of range indicies
         if (index.vertex_index < 0 || static_cast<size_t>(index.vertex_index) >= position_count ||
@@ -457,12 +457,12 @@ std::optional<MeshData> loadFromObjTiny(const char *file_path) {
       if (!has_normals) {
         const Vec3 normal =
             normalize(cross(triangle[1].position - triangle[0].position, triangle[2].position - triangle[0].position));
-        for (Vertex &vertex : triangle) {
+        for (renderer::Vertex &vertex : triangle) {
           vertex.normal = normal;
         }
       }
 
-      for (const Vertex &vertex : triangle) {
+      for (const renderer::Vertex &vertex : triangle) {
         mesh.indices.push_back(static_cast<uint32_t>(mesh.vertices.size()));
         mesh.vertices.push_back(vertex);
       }
@@ -481,14 +481,14 @@ std::optional<MeshData> loadFromObjTiny(const char *file_path) {
 
 } // namespace
 
-std::optional<MeshData> loadFromObj(const char *file_path) {
+std::optional<renderer::MeshData> importObj(const char *file_path) {
   if (kUseTinyObjLoader) {
     log::debug("Loading OBJ with tinyobjloader: {}", file_path);
-    return loadFromObjTiny(file_path);
+    return importObjTiny(file_path);
   } else {
     log::debug("Loading OBJ with custom loader: {}", file_path);
-    return loadFromObjCustom(file_path);
+    return importObjCustom(file_path);
   }
 }
 
-} // namespace strafe::renderer
+} // namespace strafe::resources

@@ -1,4 +1,4 @@
-#include "strafe/renderer/texture_loader.h"
+#include "resources/importers/image_importer.h"
 
 #include "strafe/core/log.h"
 #include "strafe/core/utils.h"
@@ -9,9 +9,9 @@
 
 #include <stb_image.h>
 
-namespace strafe::renderer {
+namespace strafe::resources {
 
-std::optional<TextureData> loadTexture(const char *file_path) {
+std::optional<renderer::TextureData> importImage(const char *file_path) {
   const std::string path = utils::basePath() + file_path;
 
   constexpr int kChannels = 4;
@@ -26,7 +26,7 @@ std::optional<TextureData> loadTexture(const char *file_path) {
     return std::nullopt;
   }
 
-  TextureData texture{.width = static_cast<uint32_t>(width), .height = static_cast<uint32_t>(height)};
+  renderer::TextureData texture{.width = static_cast<uint32_t>(width), .height = static_cast<uint32_t>(height)};
   texture.rgba.resize(static_cast<std::size_t>(width) * height * kChannels);
   std::memcpy(texture.rgba.data(), pixels.get(), texture.rgba.size());
 
@@ -34,4 +34,4 @@ std::optional<TextureData> loadTexture(const char *file_path) {
   return texture;
 }
 
-} // namespace strafe::renderer
+} // namespace strafe::resources

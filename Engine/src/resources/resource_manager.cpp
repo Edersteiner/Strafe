@@ -1,15 +1,9 @@
 #include "strafe/resources/resource_manager.h"
 
+#include "resources/loaders/material_loader.h"
+#include "resources/loaders/mesh_loader.h"
+#include "resources/loaders/texture_loader.h"
 #include "strafe/core/json.h"
-#include "strafe/core/log.h"
-#include "strafe/core/reflect.h"
-#include "strafe/core/utils.h"
-#include "strafe/gfx/bindless.h"
-#include "strafe/gfx/shader_reflection.h"
-#include "strafe/renderer/obj_loader.h"
-#include "strafe/renderer/primitives.h"
-#include "strafe/renderer/renderer.h"
-#include "strafe/renderer/texture_loader.h"
 
 #include <array>
 #include <cstddef>
@@ -25,47 +19,7 @@ namespace strafe::resources {
 
 namespace {
 
-constexpr std::string_view kBuiltin = "builtin:";
-constexpr std::string_view kWhiteTexture = "builtin:white";
-constexpr std::string_view kMaterialExtension = ".material";
-
 std::string normalize(std::string_view path) { return std::filesystem::path(path).lexically_normal().generic_string(); }
-
-template <typename T> std::optional<renderer::MaterialParam> readValue(json::Reader in) {
-  T value{};
-  if (!json::read(in, value)) {
-    return std::nullopt;
-  }
-  return renderer::MaterialParam(value);
-}
-
-std::optional<renderer::MaterialParam>
-readParam(json::Reader in, gfx::MaterialFieldType type, ResourceManager &resources) {
-  switch (type) {
-  case gfx::MaterialFieldType::Float:
-    return readValue<float>(in);
-  case gfx::MaterialFieldType::Float2:
-    return readValue<Vec2>(in);
-  case gfx::MaterialFieldType::Float3:
-    return readValue<Vec3>(in);
-  case gfx::MaterialFieldType::Float4:
-    return readValue<Vec4>(in);
-  case gfx::MaterialFieldType::Int:
-    return readValue<int32_t>(in);
-  case gfx::MaterialFieldType::UInt:
-    return readValue<uint32_t>(in);
-  case gfx::MaterialFieldType::Sampler:
-    return readValue<gfx::Sampler>(in);
-  case gfx::MaterialFieldType::Texture: {
-    TextureHandle texture;
-    if (!resources.read(in, texture)) {
-      return std::nullopt;
-    }
-    return renderer::MaterialParam(resources.get(texture));
-  }
-  }
-  return std::nullopt;
-}
 
 } // namespace
 
@@ -104,121 +58,15 @@ template <Kind Resource> Handle<Resource> ResourceManager::acquire(Traits<Resour
 }
 
 std::optional<renderer::MeshId> ResourceManager::create(const std::string &path, Traits<Mesh> /*kind*/) {
-  if (path.starts_with(kBuiltin)) {
-    std::vector<std::string> names;
-    for (size_t i = 0; i < static_cast<size_t>(renderer::Primitive::Count); ++i) {
-      const auto primitive = static_cast<renderer::Primitive>(i);
-      names.push_back(std::string(kBuiltin) + utils::toLower(reflect::enumName(primitive).value_or("")));
-      if (names.back() == path) {
-        const renderer::MeshId mesh = renderer_->primitive(primitive);
-        return mesh.valid() ? std::optional(mesh) : std::nullopt;
-      }
-    }
-    const std::vector<std::string_view> candidates(names.begin(), names.end());
-    const std::optional<std::string_view> closest = utils::closestMatch(path, candidates);
-    log::error("There is no built-in mesh '{}'{}", path, closest ? std::format("; did you mean '{}'?", *closest) : "");
-    return std::nullopt;
-  }
-  const std::optional<renderer::MeshData> data = renderer::loadFromObj(path.c_str());
-  if (!data) {
-    return std::nullopt;
-  }
-  return renderer_->createMesh(data->vertices, data->indices);
+  return resources::loadMesh(*renderer_, path);
 }
 
 std::optional<renderer::TextureId> ResourceManager::create(const TextureKey &key, Traits<Texture> /*kind*/) {
-  if (key.path == kWhiteTexture) {
-    return renderer_->defaultTexture();
-  }
-  if (key.path.starts_with(kBuiltin)) {
-    log::error("There is no built-in texture '{}'; the only one is '{}'", key.path, kWhiteTexture);
-    return std::nullopt;
-  }
-  const std::optional<renderer::TextureData> data = renderer::loadTexture(key.path.c_str());
-  if (!data) {
-    return std::nullopt;
-  }
-  return renderer_->createTexture(*data, key.color_space);
+  return resources::loadTexture(*renderer_, key);
 }
 
-// {"shader": "lit", "params": {"tint": [1, 0.5, 0.5, 1], "albedo": "assets/textures/grave.png"}}
 std::optional<renderer::MaterialId> ResourceManager::create(const std::string &path, Traits<Material> /*kind*/) {
-  if (!path.ends_with(kMaterialExtension)) {
-    log::error("{}: a material is a {} file", path, kMaterialExtension);
-    return std::nullopt;
-  }
-  const std::optional<std::string> text = json::detail::readText(utils::basePath() + path);
-  if (!text) {
-    return std::nullopt;
-  }
-  json::detail::InputDocument document(path);
-  if (!document.parse(*text)) {
-    return std::nullopt;
-  }
-  const json::Reader root = document.root();
-
-  // The shader is read first, since it gives the parameters their types.
-  static constexpr std::array<std::string_view, 2> kFields{"shader", "params"};
-  std::optional<std::string> shader_name;
-  bool ok = root.forEachMember("a material", [&](std::string_view key, json::Reader member) {
-    if (key == "shader") {
-      return member.readString(shader_name.emplace());
-    }
-    if (key == "params") {
-      return true;
-    }
-    member.unknownName("a field of a material", key, kFields);
-    return false;
-  });
-  if (!ok) {
-    return std::nullopt;
-  }
-  if (!shader_name) {
-    root.error("a material needs a \"shader\"");
-    return std::nullopt;
-  }
-  const std::optional<gfx::ShaderId> shader = renderer_->loadShader(*shader_name);
-  if (!shader) {
-    return std::nullopt;
-  }
-
-  const gfx::ShaderReflection &reflection = renderer_->shaderReflection(*shader);
-  std::vector<std::string_view> names;
-  names.reserve(reflection.material.fields.size());
-  for (const gfx::MaterialField &field : reflection.material.fields) {
-    names.push_back(field.name);
-  }
-  const std::string what = std::format("a parameter of {}", reflection.name);
-  std::vector<std::pair<std::string, renderer::MaterialParam>> params;
-  ok = root.forEachMember("a material", [&](std::string_view key, json::Reader member) {
-    if (key != "params") {
-      return true;
-    }
-    return member.forEachMember("the parameters", [&](std::string_view name, json::Reader value) {
-      const gfx::MaterialField *field = reflection.material.find(name);
-      if (field == nullptr) {
-        value.unknownName(what, name, names);
-        return false;
-      }
-      const std::optional<renderer::MaterialParam> param = readParam(value, field->type, *this);
-      if (!param) {
-        return false;
-      }
-      params.emplace_back(name, *param);
-      return true;
-    });
-  });
-  if (!ok) {
-    return std::nullopt;
-  }
-
-  const std::optional<renderer::MaterialId> material = renderer_->createMaterial(*shader);
-  if (material) {
-    for (const auto &[name, value] : params) {
-      renderer_->setParam(*material, name, value);
-    }
-  }
-  return material;
+  return resources::loadMaterial(*this, *renderer_, path);
 }
 
 template <Kind Resource> void ResourceManager::write(json::Writer out, Handle<Resource> handle) const {
