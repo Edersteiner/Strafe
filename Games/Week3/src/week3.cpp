@@ -5,9 +5,11 @@
 #include "strafe/renderer.h"
 #include "strafe/renderer/camera.h"
 #include "strafe/renderer/texture_loader.h"
+#include "strafe/resources.h"
 
 #include <cmath>
 #include <optional>
+#include <string_view>
 
 using namespace strafe;
 
@@ -23,6 +25,13 @@ void cycleDebugView() {
   const DebugView current = Renderer::debugView();
   const auto next = static_cast<DebugView>((static_cast<int>(current) + 1) % static_cast<int>(DebugView::Count));
   Renderer::setDebugView(next);
+}
+
+void drawObj(std::string_view path, renderer::MaterialId material, const Transform &transform) {
+  const renderer::MeshId mesh = Resources::get(Resources::load<resources::Mesh>(path));
+  if (mesh.valid()) {
+    Renderer::draw({.mesh = mesh, .material = material, .transform = transform});
+  }
 }
 
 } // namespace
@@ -96,37 +105,36 @@ void Week3::onRender() {
   frame.light.ambient = Vec3(0.1f, 0.01f, 0.01f);
   frame.light.color = Vec3(0.95f, 0.2f, 0.5f);
 
-  Renderer::renderObj(
+  drawObj(
       "assets/models/redead.obj", redead_material_,
       {.position = Vec3(-3.0f, -1.0f, 0.0f),
        .rotation = Quat::fromAxisAngle({0.0f, 1.0f, 0.0f}, radians(45.0f)),
        .scale = Vec3(0.015f)});
-  Renderer::renderObj(
+  drawObj(
       "assets/models/redead.obj", redead_material_,
       {.position = Vec3(3.0f, -1.0f, 0.0f),
        .rotation = Quat::fromAxisAngle({0.0f, 1.0f, 0.0f}, radians(-45.0f)),
        .scale = Vec3(0.015f)});
 
-  Renderer::renderObj(
-      "assets/models/HeartPieceGrave.obj", grave_material_, {.position = {0.0f, 0.0f, 10.0f}, .scale = Vec3(5.0f)});
+  drawObj("assets/models/HeartPieceGrave.obj", grave_material_, {.position = {0.0f, 0.0f, 10.0f}, .scale = Vec3(5.0f)});
 
-  Renderer::renderObj(
+  drawObj(
       "assets/models/link_v2.obj", link_material_,
       {.position = {0.0f, -1.9f, 2.0f},
        .rotation = Quat::fromAxisAngle({0.0f, -1.0f, 0.0f}, radians(45.0f)),
        .scale = Vec3(0.5f)});
 
   const Vec3 poe_axis(0.1f * std::sin(time_), 1.0f, 0.1f * std::sin(time_ * 4.0f));
-  Renderer::renderObj(
+  drawObj(
       "assets/models/poe.obj", poe_material_,
       {.position = {5.0f, 0.5f * std::sin(time_ * 2.0f), 5.0f},
        .rotation = Quat::fromAxisAngle(poe_axis, radians(240.0f))});
 
-  Renderer::renderObj(
+  drawObj(
       "assets/models/poe_collector_sitting.obj", poe_collector_material_,
       {.position = {0.0f, -1.3f, -1.0f}, .scale = Vec3(0.02f)});
 
-  Renderer::renderObj(
+  drawObj(
       "assets/models/suzanne.obj", suzanne_material_,
       {.position = {-3.0f, 2.2f, 20.0f}, .rotation = Quat::fromAxisAngle({0.0f, 1.0f, 0.0f}, radians(180.0f))});
 }

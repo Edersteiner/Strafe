@@ -1,7 +1,6 @@
 #pragma once
 
-#include "strafe/renderer/material.h"
-#include "strafe/renderer/mesh.h"
+#include "strafe/resources.h"
 
 #include <string>
 
@@ -13,9 +12,9 @@ struct [[component]] Name {
 };
 
 // Draws the mesh with the material at the entity's Transform.
-struct MeshRenderer {
-  renderer::MeshId mesh;
-  renderer::MaterialId material;
+struct [[component]] MeshRenderer {
+  MeshHandle mesh;
+  MaterialHandle material;
 };
 
 } // namespace strafe

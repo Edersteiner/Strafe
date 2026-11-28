@@ -8,6 +8,7 @@
 #include "strafe/ecs/system.h"
 #include "strafe/engine.h"
 #include "strafe/input.h"
+#include "strafe/resources.h"
 #include "strafe/world.h"
 
 #include <algorithm>
@@ -23,6 +24,27 @@
 namespace strafe::console {
 
 namespace {
+
+template <resources::Kind Resource> void printResources(std::string_view heading) {
+  const auto &slots = Resources::table<Resource>().slots;
+  Console::print("{} ({}):", heading, slots.size());
+  for (const auto &slot : slots) {
+    std::string_view path;
+    std::string notes;
+    if constexpr (std::same_as<Resource, resources::Texture>) {
+      path = slot.key.path;
+      if (slot.key.color_space == renderer::ColorSpace::Linear) {
+        notes += " (linear)";
+      }
+    } else {
+      path = slot.key;
+    }
+    if (!slot.id) {
+      notes += " (failed)";
+    }
+    Console::print("  {}{}", path, notes);
+  }
+}
 
 std::string describe(const input::InputBinding &binding) {
   return std::visit(
@@ -188,6 +210,12 @@ void systemEnabled(const SystemName &name, std::optional<bool> enabled) {
     found.enabled = *enabled;
   }
   Console::print("{} is {}", found.name, found.enabled ? "on" : "off");
+}
+
+void resources() {
+  printResources<resources::Mesh>("meshes");
+  printResources<resources::Texture>("textures");
+  printResources<resources::Material>("materials");
 }
 
 } // namespace strafe::console

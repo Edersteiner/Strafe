@@ -12,6 +12,7 @@
 #include "strafe/gfx/framering.h"
 #include "strafe/gfx/swapchain.h"
 #include "strafe/renderer/renderer.h"
+#include "strafe/resources/resource_manager.h"
 
 #include <SDL3/SDL.h>
 
@@ -21,7 +22,7 @@ namespace strafe {
 
 // The engine's main loop and everything it owns: the window, the GPU and the
 // renderer. Private to the engine; apps see it through run() and the
-// Console, Engine, Input, Renderer and World facades.
+// Console, Engine, Input, Renderer, Resources and World facades.
 class Application {
 public:
   explicit Application(App &app) : app_(app) {}
@@ -82,6 +83,7 @@ private:
 
   input::InputManager input_;
   renderer::Renderer renderer_;
+  resources::ResourceManager resources_;
 };
 
 } // namespace strafe

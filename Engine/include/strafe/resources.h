@@ -1,0 +1,70 @@
+#pragma once
+
+#include "strafe/core/json.h"
+#include "strafe/renderer/texture.h"
+#include "strafe/resources/handle.h"
+#include "strafe/resources/resource_manager.h"
+
+#include <string_view>
+
+namespace strafe {
+
+class Application;
+
+// Loads meshes, textures and materials by path, once each. Usable from
+// App::onInit until App::onShutdown returns, like Engine and Renderer.
+//
+//   const MeshHandle mesh = Resources::load<resources::Mesh>("assets/models/suzanne.obj");
+class Resources {
+public:
+  Resources() = delete;
+
+  // The same path gives the same handle. Null after logging why when loading
+  // fails. See ResourceManager for the built-in paths.
+  template <resources::Kind Resource> static Handle<Resource> load(std::string_view path) {
+    return manager().load<Resource>(path);
+  }
+  static TextureHandle loadTexture(std::string_view path, renderer::ColorSpace color_space) {
+    return manager().loadTexture(path, color_space);
+  }
+
+  // What the renderer draws with. Invalid for a null handle.
+  template <resources::Kind Resource> static resources::Traits<Resource>::Id get(Handle<Resource> handle) {
+    return manager().get(handle);
+  }
+  template <resources::Kind Resource> static std::string_view path(Handle<Resource> handle) {
+    return manager().path(handle);
+  }
+
+  // Every path loaded so far, including the ones that failed.
+  template <resources::Kind Resource> static const resources::ResourceManager::Table<Resource> &table() {
+    return manager().table<Resource>();
+  }
+
+  template <resources::Kind Resource> static void write(json::Writer out, Handle<Resource> handle) {
+    manager().write(out, handle);
+  }
+  template <resources::Kind Resource> static bool read(json::Reader in, Handle<Resource> &handle) {
+    return manager().read(in, handle);
+  }
+
+private:
+  friend class Application;
+
+  static resources::ResourceManager &manager();
+
+  // Set by Application while the app runs.
+  static resources::ResourceManager *manager_;
+};
+
+} // namespace strafe
+
+namespace strafe::json {
+
+// A handle is written as its path, and reading one loads the path.
+template <resources::Kind Resource> struct Serializer<Handle<Resource>> {
+  static void write(Writer out, const Handle<Resource> &handle) { Resources::write(out, handle); }
+  static bool read(Reader in, Handle<Resource> &handle) { return Resources::read(in, handle); }
+};
+
+} // namespace strafe::json

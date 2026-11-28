@@ -1,6 +1,7 @@
 #include "strafe/scene/scene_renderer.h"
 
 #include "strafe/renderer.h"
+#include "strafe/resources.h"
 #include "strafe/scene/scene.h"
 
 #include <algorithm>
@@ -13,7 +14,10 @@ void SceneRenderer::draw(const Scene &scene) {
     Renderer::draw({.mesh = cube, .material = materialFor(brush.color), .transform = brush.transform()});
   }
   for (const Object &object : scene.objects) {
-    Renderer::renderObj(object.model_path, materialFor(object.color), object.transform);
+    const renderer::MeshId mesh = Resources::get(Resources::load<resources::Mesh>(object.model_path));
+    if (mesh.valid()) {
+      Renderer::draw({.mesh = mesh, .material = materialFor(object.color), .transform = object.transform});
+    }
   }
 }
 

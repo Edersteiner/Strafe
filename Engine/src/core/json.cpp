@@ -259,6 +259,8 @@ bool writeText(std::string_view path, std::string_view text) {
 
 bool Reader::isNull() const { return yyjson_is_null(value_); }
 
+bool Reader::isString() const { return yyjson_is_str(value_); }
+
 void Reader::error(std::string_view message) const { context_->error(detail::stringPosition(value_), message); }
 
 bool Reader::expect(bool matches, std::string_view expected) const {

@@ -51,6 +51,7 @@ private:
 class Reader {
 public:
   bool isNull() const;
+  bool isString() const;
 
   bool readBool(bool &value) const;
   bool readInt(int64_t &value, int64_t min, int64_t max) const;

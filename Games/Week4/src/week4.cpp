@@ -6,6 +6,7 @@
 #include "strafe/input.h"
 #include "strafe/renderer.h"
 #include "strafe/renderer/camera.h"
+#include "strafe/resources.h"
 
 #include <array>
 #include <cstdint>
@@ -70,6 +71,7 @@ bool Week4::onInit() {
     return false;
   }
   goal_material_ = *goal_material;
+  player_mesh_ = Resources::load<resources::Mesh>(kPlayerModel);
 
   if (!loadScene(0)) {
     return false;
@@ -162,15 +164,18 @@ void Week4::onRender() {
          .transform = {.position = goal->transform.position, .scale = Vec3(2.0f * goal->transform.scale.x)}});
   }
 
-  for (uint8_t player = 0; player < player_count; ++player) {
+  const renderer::MeshId player_mesh = Resources::get(player_mesh_);
+  for (uint8_t player = 0; player < player_count && player_mesh.valid(); ++player) {
     const FlyCamera &camera = cameras_[player];
     const Quat rotation = camera.rotation();
     const Quat facing = Quat::fromAxisAngle(Vec3(0.0f, 1.0f, 0.0f), kPi);
-    Renderer::renderObj(
-        kPlayerModel, player_materials_[player],
-        {.position = camera.position + rotation * Vec3(0.0f, 0.0f, kMarkerBackOffset),
-         .rotation = rotation * facing,
-         .scale = Vec3(kMarkerSize)});
+    Renderer::draw(
+        {.mesh = player_mesh,
+         .material = player_materials_[player],
+         .transform = {
+             .position = camera.position + rotation * Vec3(0.0f, 0.0f, kMarkerBackOffset),
+             .rotation = rotation * facing,
+             .scale = Vec3(kMarkerSize)}});
   }
 }
 

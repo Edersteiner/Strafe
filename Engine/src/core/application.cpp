@@ -5,6 +5,7 @@
 #include "strafe/gfx/vk_check.h"
 #include "strafe/input.h"
 #include "strafe/renderer.h"
+#include "strafe/resources.h"
 #include "strafe/ui/imgui_impl.h"
 #include "strafe/world.h"
 
@@ -92,6 +93,7 @@ void Application::bindFacades() {
   Engine::application_ = this;
   Input::manager_ = &input_;
   Renderer::renderer_ = &renderer_;
+  Resources::manager_ = &resources_;
   World::entities_ = &entities_;
 }
 
@@ -100,6 +102,7 @@ void Application::unbindFacades() {
   Engine::application_ = nullptr;
   Input::manager_ = nullptr;
   Renderer::renderer_ = nullptr;
+  Resources::manager_ = nullptr;
   World::entities_ = nullptr;
 }
 
@@ -121,6 +124,7 @@ bool Application::initializeVulkan() {
     log::error("Failed to initialize renderer");
     return false;
   }
+  resources_.initialize(renderer_);
   return true;
 }
 
@@ -218,8 +222,10 @@ void Application::shutdown() {
     app_.onShutdown();
   }
   unbindFacades();
-  // Components can hold renderer resources, so they go before the renderer.
+  // Components hold handles, so they go before the resources, which go
+  // before the renderer.
   entities_.clear();
+  resources_.shutdown();
 
   ui::shutdownImgui();
 

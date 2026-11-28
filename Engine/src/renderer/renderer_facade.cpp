@@ -41,10 +41,6 @@ renderer::FrameDesc &Renderer::frame() { return instance().frame(); }
 
 void Renderer::draw(const renderer::DrawItem &item) { instance().frame().draws.push_back(item); }
 
-bool Renderer::renderObj(const std::string &path, renderer::MaterialId material, const Transform &transform) {
-  return instance().renderObj(path, material, transform);
-}
-
 void Renderer::setDebugView(renderer::DebugView view) { instance().setDebugView(view); }
 
 renderer::DebugView Renderer::debugView() { return instance().debugView(); }

@@ -56,8 +56,6 @@ public:
   // default constructed with no draws, before App::onUpdate.
   static renderer::FrameDesc &frame();
   static void draw(const renderer::DrawItem &item);
-  // Adds a draw of the OBJ file at path. Caches loaded files and reuses them.
-  static bool renderObj(const std::string &path, renderer::MaterialId material, const Transform &transform);
 
   static void setDebugView(renderer::DebugView view);
   static renderer::DebugView debugView();

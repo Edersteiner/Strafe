@@ -9,7 +9,6 @@
 #include "strafe/gfx/framering.h"
 #include "strafe/gfx/pipeline_manager.h"
 #include "strafe/gfx/swapchain.h"
-#include "strafe/renderer/obj_loader.h"
 #include "strafe/renderer/view_target.h"
 
 #include <algorithm>
@@ -110,6 +109,7 @@ bool Renderer::initialize(gfx::Device &device, gfx::Swapchain &swapchain, gfx::F
   if (!textures_.initialize(device, frame_ring, uploader_, bindless_)) {
     return false;
   }
+  meshes_.initialize(device, frame_ring, uploader_);
   if (!createPipelines()) {
     log::error("Failed to create the pipelines");
     return false;
@@ -125,12 +125,7 @@ void Renderer::shutdown() {
   materials_.shutdown();
   pipelines_.shutdown();
 
-  for (const Mesh &mesh : meshes_) {
-    deferDestroyMesh(mesh);
-  }
-  meshes_.clear();
-  obj_meshes_.clear();
-  primitive_meshes_ = {};
+  meshes_.shutdown();
 
   for (View &view : views_) {
     destroyView(view);
@@ -266,86 +261,8 @@ bool Renderer::setParam(MaterialId material, std::string_view name, const Materi
   return materials_.set(material, name, value);
 }
 
-std::optional<MeshId> Renderer::createMesh(std::span<const Vertex> vertices, std::span<const uint32_t> indices) {
-  if (vertices.empty() || indices.empty()) {
-    log::error("A mesh needs at least one vertex and one index");
-    return std::nullopt;
-  }
-  // Vertex pulling reads through a raw address without bounds checking, so an
-  // out of range index would read past the end of the vertex buffer.
-  for (const uint32_t index : indices) {
-    if (index >= vertices.size()) {
-      log::error("Mesh index {} is out of range for {} vertices", index, vertices.size());
-      return std::nullopt;
-    }
-  }
-
-  const std::span<const std::byte> vertex_bytes = std::as_bytes(vertices);
-  const std::span<const std::byte> index_bytes = std::as_bytes(indices);
-
-  // Both live in device local memory and are filled once through the
-  // uploader. The vertex buffer is only read through its device address, which
-  // createBuffer always adds.
-  const std::optional<gfx::Buffer> vertex_buffer = gfx::createBuffer(
-      *device_, vertex_bytes.size(), VK_BUFFER_USAGE_TRANSFER_DST_BIT, gfx::BufferMemory::DeviceLocal);
-  const std::optional<gfx::Buffer> index_buffer = gfx::createBuffer(
-      *device_, index_bytes.size(), VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
-      gfx::BufferMemory::DeviceLocal);
-
-  Mesh mesh{.index_count = static_cast<uint32_t>(indices.size())};
-  if (vertex_buffer) {
-    mesh.vertex_buffer = *vertex_buffer;
-  }
-  if (index_buffer) {
-    mesh.index_buffer = *index_buffer;
-  }
-
-  if (!vertex_buffer || !index_buffer || !uploader_.uploadBuffer(mesh.vertex_buffer, vertex_bytes) ||
-      !uploader_.uploadBuffer(mesh.index_buffer, index_bytes)) {
-    log::error("Failed to create mesh buffers");
-    deferDestroyMesh(mesh);
-    return std::nullopt;
-  }
-
-  meshes_.push_back(mesh);
-  return MeshId{.index = static_cast<uint32_t>(meshes_.size() - 1)};
-}
-
-MeshId Renderer::primitive(Primitive primitive) {
-  std::optional<MeshId> &mesh = primitive_meshes_.at(static_cast<size_t>(primitive));
-  if (!mesh) {
-    const MeshData data = primitiveMeshData(primitive);
-    mesh = createMesh(data.vertices, data.indices).value_or(MeshId{});
-  }
-  return *mesh;
-}
-
-bool Renderer::renderObj(const std::string &path, MaterialId material, const Transform &transform) {
-  auto it = obj_meshes_.find(path);
-  if (it == obj_meshes_.end()) {
-    MeshId mesh{};
-    if (const std::optional<MeshData> data = loadFromObj(path.c_str())) {
-      mesh = createMesh(data->vertices, data->indices).value_or(MeshId{});
-    }
-    it = obj_meshes_.emplace(path, mesh).first;
-  }
-
-  if (!it->second.valid()) {
-    return false;
-  }
-  frame_.draws.push_back({.mesh = it->second, .material = material, .transform = transform});
-  return true;
-}
-
 std::optional<TextureId> Renderer::createTexture(const TextureData &data, ColorSpace color_space) {
   return textures_.create(data, color_space);
-}
-
-void Renderer::deferDestroyMesh(const Mesh &mesh) {
-  frame_ring_->deferDestroy([gfx_device = device_, mesh] {
-    gfx::destroyBuffer(*gfx_device, mesh.vertex_buffer);
-    gfx::destroyBuffer(*gfx_device, mesh.index_buffer);
-  });
 }
 
 void Renderer::beginFrame(float time) {
@@ -463,7 +380,7 @@ void Renderer::sortDraws(const FrameDesc &desc) {
   draw_order_.clear();
   for (uint32_t i = 0; i < desc.draws.size(); ++i) {
     const DrawItem &draw = desc.draws[i];
-    const bool valid = draw.mesh.index < meshes_.size() && materials_.valid(draw.material);
+    const bool valid = meshes_.valid(draw.mesh) && materials_.valid(draw.material);
     assert(valid && "DrawItem needs a valid mesh and material");
     if (valid) {
       draw_order_.push_back(i);
@@ -510,7 +427,7 @@ void Renderer::recordScene(
       bound_shader = shader;
     }
 
-    const Mesh &mesh = meshes_[draw.mesh.index];
+    const Mesh &mesh = meshes_.get(draw.mesh);
     cmd.bindIndexBuffer(mesh.index_buffer);
     cmd.pushConstants(
         PushConstants{

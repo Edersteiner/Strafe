@@ -10,6 +10,7 @@
 #include "strafe/renderer/frame_desc.h"
 #include "strafe/renderer/material.h"
 #include "strafe/renderer/mesh.h"
+#include "strafe/renderer/mesh_store.h"
 #include "strafe/renderer/primitives.h"
 #include "strafe/renderer/texture.h"
 #include "strafe/renderer/texture_table.h"
@@ -50,11 +51,10 @@ public:
   void shutdown();
 
   // Uploads the mesh once. The returned id stays valid until shutdown.
-  std::optional<MeshId> createMesh(std::span<const Vertex> vertices, std::span<const uint32_t> indices);
-
-  std::optional<MeshId> uploadMesh(Mesh mesh);
-
-  MeshId primitive(Primitive primitive);
+  std::optional<MeshId> createMesh(std::span<const Vertex> vertices, std::span<const uint32_t> indices) {
+    return meshes_.create(vertices, indices);
+  }
+  MeshId primitive(Primitive primitive) { return meshes_.primitive(primitive); }
 
   // Uploads the texture once with a full mip chain. The returned id stays
   // valid until shutdown.
@@ -65,6 +65,7 @@ public:
 
   // Compiles shaders/<name>.slang and builds its pipeline.
   std::optional<gfx::ShaderId> loadShader(std::string_view name);
+  const gfx::ShaderReflection &shaderReflection(gfx::ShaderId shader) const { return pipelines_.reflection(shader); }
 
   std::optional<MaterialId> createMaterial(gfx::ShaderId shader);
 
@@ -74,9 +75,6 @@ public:
   // Clears the frame for the app to fill, keeping the lists' allocations.
   void beginFrame(float time);
   FrameDesc &frame() { return frame_; }
-
-  // Adds a draw of the OBJ file at path. Caches loaded files and reuses them.
-  bool renderObj(const std::string &path, MaterialId material, const Transform &transform);
 
   // Renders every view of the frame into its own target, then composites
   // them into their regions of the swapchain image.
@@ -121,7 +119,6 @@ private:
   void sortDraws(const FrameDesc &desc);
   bool createFrameBuffers();
   bool createPipelines();
-  void deferDestroyMesh(const Mesh &mesh);
 
   // render() records every barrier, the passes only record their draws.
   void recordScene(gfx::CommandList &cmd, const gfx::FrameContext &ctx, const FrameDesc &desc, const FrameView &view);
@@ -154,10 +151,7 @@ private:
   // Indices into FrameDesc::draws in submission order.
   std::vector<uint32_t> draw_order_;
 
-  std::vector<Mesh> meshes_;
-  // renderObj cache
-  std::unordered_map<std::string, MeshId> obj_meshes_;
-  std::array<std::optional<MeshId>, static_cast<size_t>(Primitive::Count)> primitive_meshes_;
+  MeshStore meshes_;
 
   gfx::ShaderId composite_shader_;
   // Reset by render(), set by bindShader.

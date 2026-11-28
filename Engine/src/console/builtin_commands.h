@@ -61,4 +61,7 @@ template <> struct Argument<SystemName> {
 // Shows whether a system runs, or turns it on or off.
 [[command("system")]] void systemEnabled(const SystemName &name, std::optional<bool> enabled);
 
+// Lists the loaded meshes, textures and materials by path.
+[[command]] void resources();
+
 } // namespace strafe::console

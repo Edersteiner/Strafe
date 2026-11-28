@@ -12,12 +12,12 @@ namespace strafe::gfx {
 class Device;
 
 // Fixed samplers, indexed in shaders by their value.
-enum class Sampler : uint8_t {
+enum class [[reflect]] Sampler : uint8_t {
   LinearRepeat,
   LinearClamp,
   NearestRepeat,
   NearestClamp,
-  Count,
+  Count [[skip]],
 };
 
 // The one global descriptor set. Every sampled image, storage image and
@@ -73,3 +73,5 @@ private:
 };
 
 } // namespace strafe::gfx
+
+#include "strafe/gfx/bindless.gen.h"
