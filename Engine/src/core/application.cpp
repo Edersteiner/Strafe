@@ -1,16 +1,26 @@
 #include "application.h"
 
+#include "strafe/console.h"
 #include "strafe/core/log.h"
 #include "strafe/gfx/vk_check.h"
+#include "strafe/input.h"
+#include "strafe/renderer.h"
+#include "strafe/resources.h"
+#include "strafe/ui/imgui_impl.h"
+#include "strafe/world.h"
 
+#include <cassert>
 #include <optional>
-#include <utility>
-#include <vector>
 
 namespace strafe {
 
 bool Application::initialize(const AppConfig &config) {
   start_ticks_ns_ = SDL_GetTicksNS();
+  console_.initialize(input_);
+
+  if (!registerGenerated()) {
+    return false;
+  }
 
   if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
     log::error("Failed to initialise SDL Subsystems: {}", SDL_GetError());
@@ -25,17 +35,74 @@ bool Application::initialize(const AppConfig &config) {
   }
   SDL_GetWindowSizeInPixels(window_, &width_, &height_);
 
+  // Gamepads are optional, so the game still runs on keyboard and mouse.
+  if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
+    log::warn("Gamepads unavailable: {}", SDL_GetError());
+  }
+  input_.initialize(window_);
+
   if (!initializeVulkan()) {
     log::error("Failed to initialize Vulkan");
     return false;
   }
 
+  ui::initializeImgui(*this);
+
+  bindFacades();
+  // Before onInit, so the game can change the engine's actions there.
+  Input::bind(input::kToggleConsole, {input::Key::Grave});
   app_initialized_ = true;
-  if (!app_.onInit(engine_)) {
+  if (!app_.onInit()) {
     log::error("The app failed to initialize");
     return false;
   }
   return true;
+}
+
+bool Application::registerGenerated() {
+  types_.addBuiltins();
+  // The engine's first, so a game type that clashes with one is the one reported.
+  generated::registerEngineTypes(types_);
+  generated::registerAppTypes(types_);
+  if (types_.failed()) {
+    log::error("Failed to register reflected types");
+    return false;
+  }
+  log::debug("Registered {} types", types_.types().size());
+
+  console_.commands().setApp(app_);
+  generated::registerEngineCommands(console_.commands());
+  generated::registerAppCommands(console_.commands());
+
+  generated::registerEngineComponents(components_);
+  generated::registerAppComponents(components_);
+  world_.initialize(components_);
+
+  generated::registerEngineSystems(systems_);
+  generated::registerAppSystems(systems_);
+  if (!systems_.finalize()) {
+    log::error("Failed to order the systems");
+    return false;
+  }
+  return true;
+}
+
+void Application::bindFacades() {
+  Console::manager_ = &console_;
+  Engine::application_ = this;
+  Input::manager_ = &input_;
+  Renderer::renderer_ = &renderer_;
+  Resources::manager_ = &resources_;
+  World::world_ = &world_;
+}
+
+void Application::unbindFacades() {
+  Console::manager_ = nullptr;
+  Engine::application_ = nullptr;
+  Input::manager_ = nullptr;
+  Renderer::renderer_ = nullptr;
+  Resources::manager_ = nullptr;
+  World::world_ = nullptr;
 }
 
 bool Application::initializeVulkan() {
@@ -56,6 +123,7 @@ bool Application::initializeVulkan() {
     log::error("Failed to initialize renderer");
     return false;
   }
+  resources_.initialize(renderer_);
   return true;
 }
 
@@ -63,6 +131,7 @@ void Application::run() {
   running_ = true;
   uint64_t last_ticks_ns = SDL_GetTicksNS();
   while (running_) {
+    input_.beginFrame();
     SDL_Event event{0};
     while (SDL_PollEvent(&event)) {
       if (event.type == SDL_EVENT_QUIT) {
@@ -74,35 +143,56 @@ void Application::run() {
         swapchain_.markForRecreate();
         continue;
       }
-      app_.onEvent(engine_, event);
+      dispatchEvent(event);
     }
     if (!running_) {
       break;
     }
+    input_.update();
+    if (input_.isEngineActionJustPressed(input::kToggleConsole)) {
+      console_.setOpen(!console_.isOpen());
+    }
+    renderer_.beginFrame(time());
+    console_.update();
 
     const uint64_t now_ns = SDL_GetTicksNS();
-    const float delta_seconds = static_cast<float>(now_ns - last_ticks_ns) / 1'000'000'000.0f;
+    delta_seconds_ = static_cast<float>(now_ns - last_ticks_ns) / 1'000'000'000.0f;
     last_ticks_ns = now_ns;
-    app_.onUpdate(engine_, delta_seconds);
+    if (world_.loadRequested()) {
+      app_.onMapLoaded();
+    }
+    app_.onUpdate(delta_seconds_);
+    systems_.run(ecs::Stage::Update, world_.entities(), delta_seconds_);
 
     render();
   }
 }
 
-void Application::render() {
-  if (swapchain_.requireRecreate()) {
-    if (!swapchain_.recreate(
-            VkExtent2D{.width = static_cast<uint32_t>(width_), .height = static_cast<uint32_t>(height_)})) {
-      log::error("Cannot recreate swapchain!");
-      running_ = false;
-      return;
-    }
+void Application::dispatchEvent(const SDL_Event &event) {
+  // The console's own input field must not swallow the key that closes it. In
+  // any other field, that key types as usual.
+  if ((console_.isOpen() || !ui::wantsText()) && input_.pressesEngineAction(event)) {
+    drop_text_ = true;
+    input_.handleEvents(event);
+    return;
+  }
+  if (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) {
+    drop_text_ = false;
+  } else if (event.type == SDL_EVENT_TEXT_INPUT && drop_text_) {
+    return;
+  }
+  if (!ui::processImguiEvent(event)) {
+    input_.handleEvents(event);
+  }
+}
 
-    if (swapchain_.handle() && !renderer_.resize(swapchain_.extent())) {
-      log::error("Cannot resize renderer!");
-      running_ = false;
-      return;
-    }
+void Application::render() {
+  if (swapchain_.requireRecreate() &&
+      !swapchain_.recreate(
+          VkExtent2D{.width = static_cast<uint32_t>(width_), .height = static_cast<uint32_t>(height_)})) {
+    log::error("Cannot recreate swapchain!");
+    running_ = false;
+    return;
   }
 
   // Minimized, or the swapchain is out of date until the next resize.
@@ -111,16 +201,16 @@ void Application::render() {
     return;
   }
 
-  // A fresh frame each time, but the draw list keeps its allocation.
-  std::vector<renderer::DrawItem> draws = std::move(frame_desc_.draws);
-  draws.clear();
-  frame_desc_ = {};
-  frame_desc_.draws = std::move(draws);
-  frame_desc_.time = time();
+  ui::beginRenderImgui(input_.isMouseCaptured());
 
-  app_.onRender(engine_, frame_desc_);
+  world_.drawBrushes();
+  systems_.run(ecs::Stage::Render, world_.entities(), delta_seconds_);
+  app_.onRender();
+  console_.draw();
 
-  renderer_.render(*frame, frame_desc_);
+  ui::endRenderImgui();
+
+  renderer_.render(*frame);
   frame_ring_.endFrame(*frame, swapchain_);
 }
 
@@ -131,8 +221,15 @@ void Application::shutdown() {
 
   // Before the renderer, so the app can still use its ids.
   if (app_initialized_) {
-    app_.onShutdown(engine_);
+    app_.onShutdown();
   }
+  // Components hold handles and free their material instances through the
+  // facades, so they go first, then the resources, then the renderer.
+  world_.shutdown();
+  unbindFacades();
+  resources_.shutdown();
+
+  ui::shutdownImgui();
 
   // The renderer defers destruction into the ring, so it shuts down first.
   renderer_.shutdown();
@@ -140,29 +237,29 @@ void Application::shutdown() {
   swapchain_.shutdown();
   device_.shutdown();
 
+  input_.shutdown();
   if (window_) {
     SDL_DestroyWindow(window_);
     window_ = nullptr;
   }
   SDL_Quit();
-}
-
-float Application::aspect() const {
-  const VkExtent2D extent = swapchain_.extent();
-  if (extent.width == 0 || extent.height == 0) {
-    return 1.0f;
-  }
-  return static_cast<float>(extent.width) / static_cast<float>(extent.height);
+  console_.shutdown();
 }
 
 float Application::time() const { return static_cast<float>(SDL_GetTicksNS() - start_ticks_ns_) / 1'000'000'000.0f; }
 
-// Engine forwards to the Application that owns it.
+Application *Engine::application_ = nullptr;
 
-renderer::Renderer &Engine::renderer() { return application_->renderer(); }
-float Engine::aspect() const { return application_->aspect(); }
-float Engine::time() const { return application_->time(); }
-void Engine::quit() { application_->quit(); }
+Application &Engine::application() {
+  assert(application_ && "Engine is only usable from App::onInit until App::onShutdown returns");
+  return *application_;
+}
+
+const reflect::TypeRegistry &Engine::types() { return application().types(); }
+const ecs::ComponentRegistry &Engine::components() { return application().components(); }
+ecs::Schedule &Engine::systems() { return application().systems(); }
+float Engine::time() { return application().time(); }
+void Engine::quit() { application().quit(); }
 
 int run(App &app, const AppConfig &config) {
   Application application(app);

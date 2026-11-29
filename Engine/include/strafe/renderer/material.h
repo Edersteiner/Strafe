@@ -29,6 +29,7 @@ struct MaterialId {
   uint32_t index = UINT32_MAX;
 
   bool valid() const { return index != UINT32_MAX; }
+  bool operator==(const MaterialId &) const = default;
 };
 
 // Value from a shader material struct.
@@ -56,11 +57,20 @@ public:
   // Fields start at their Slang initializer, or zero without one. Textures
   // always start as whatever TextureSlotFn returns for an invalid id.
   MaterialId create(gfx::ShaderId shader);
+  // Starts with the parent's values, and follows the parent's changes to any
+  // parameter it doesn't set itself.
+  MaterialId createInstance(MaterialId parent);
+  // The id stays usable until the next releaseDestroyed, so draws already
+  // queued this frame still render. Its instances keep their current values.
+  void destroy(MaterialId id);
+  // Frees what destroy marked. Runs between frames, after the last draw that
+  // could use them.
+  void releaseDestroyed();
 
   // Fails when material, parameter name or value is invalid.
   bool set(MaterialId id, std::string_view name, const MaterialParam &value);
 
-  bool valid(MaterialId id) const { return id.index < materials_.size(); }
+  bool valid(MaterialId id) const { return id.index < materials_.size() && materials_[id.index].alive; }
   gfx::ShaderId shader(MaterialId id) const;
 
   // Brings this frame's buffer up to date.
@@ -76,11 +86,26 @@ private:
   struct Material {
     gfx::ShaderId shader;
     uint32_t offset = 0;
-    // Kept so hot reload can re-pack by name into a changed layout.
+    // Invalid for a material made from a shader.
+    MaterialId parent;
+    bool alive = true;
+    // Only what was set on this material, not what it inherits. Kept so hot
+    // reload can re-pack by name into a changed layout.
     std::unordered_map<std::string, MaterialParam> values;
   };
 
+  struct Block {
+    uint32_t offset = 0;
+    uint32_t size = 0;
+  };
+
+  MaterialId add(Material material);
+  // Reuses a freed block of the same size, so instances of one shader recycle
+  // each other's space.
+  uint32_t allocate(uint32_t size);
   void pack(const Material &material, const gfx::MaterialField &field, const MaterialParam &value);
+  // Gives the value to every instance below parent that doesn't set it.
+  void packChildren(MaterialId parent, const gfx::MaterialField &field, const MaterialParam &value);
 
   gfx::Device *device_ = nullptr;
   gfx::FrameRing *frame_ring_ = nullptr;
@@ -89,6 +114,9 @@ private:
 
   std::vector<Material> materials_;
   std::vector<std::byte> data_;
+  std::vector<uint32_t> free_slots_;
+  std::vector<Block> free_blocks_;
+  std::vector<MaterialId> destroyed_;
 
   std::array<gfx::Buffer, kFrames> buffers_{};
   std::array<bool, kFrames> dirty_{};

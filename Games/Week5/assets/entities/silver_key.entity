@@ -1,0 +1,9 @@
+{
+  "components": {
+    "strafe::Name": {"value": "Silver key"},
+    "strafe::Transform": {},
+    "strafe::MeshRenderer": {"mesh": "assets/models/w_s_key.obj", "material": "assets/materials/silver_key.material"},
+    "Spinner": {},
+    "Collectible": {}
+  }
+}

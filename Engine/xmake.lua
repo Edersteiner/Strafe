@@ -1,16 +1,19 @@
+---@diagnostic disable: param-type-not-match, redundant-parameter, need-check-nil, undefined-field
+
 -- The engine, linked statically into every app.
 target("Strafe")
     set_kind("static")
     set_languages("c++20", { public = true })
+    add_rules("strafe.codegen")
     add_files("src/**.cpp")
     add_includedirs("include", { public = true })
     -- Private headers such as core/glm_interop.h, for engine sources only.
     add_includedirs("src")
 
     -- Public because engine headers include them, so apps need them too.
-    add_packages("vulkan-headers", "volk", "vulkan-memory-allocator", "libsdl3", { public = true })
+    add_packages("vulkan-headers", "volk", "vulkan-memory-allocator", "libsdl3", "imgui", { public = true })
     -- Only used inside the engine's own source files.
-    add_packages("glm", "slang", "stb", "tinyobjloader")
+    add_packages("glm", "slang", "stb", "tinyobjloader", "yyjson")
 
     -- Public, so apps see the same Vulkan declarations as the engine.
     -- volk loads the Vulkan loader at runtime, so nothing links against it.
@@ -24,7 +27,7 @@ target("Strafe")
 
 -- Turns a target into a Strafe app:
 --
---   target("Week4")
+--   target("Week5")
 --       add_rules("strafe.app")
 --       add_files("src/**.cpp")
 --
@@ -35,6 +38,7 @@ target("Strafe")
 --   assets/          the app's assets
 -- The app's shaders/ and assets/ sit next to its xmake.lua and are optional.
 rule("strafe.app")
+    add_deps("strafe.codegen")
     on_load( function (target)
       target:set("kind", "binary")
       target:add("deps", "Strafe")
@@ -73,7 +77,7 @@ task("new-app")
 
       local name = option.get("name")
       if not name or not name:match("^[%a_][%w_]*$") then
-        raise("The name must be a C++ identifier, e.g. xmake new-app Week4")
+        raise("The name must be a C++ identifier, e.g. xmake new-app Week5")
       end
       if name == "Strafe" then
         raise("Strafe is the engine's target name")
@@ -103,6 +107,6 @@ task("new-app")
       usage = "xmake new-app <Name>",
       description = "Create a new Strafe app in Games/<Name> from Engine/template.",
       options = {
-        { nil, "name", "v", nil, "The app's name, a C++ identifier such as Week4." },
+        { nil, "name", "v", nil, "The app's name, a C++ identifier such as Week5." },
       },
     }

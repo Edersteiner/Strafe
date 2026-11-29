@@ -8,6 +8,8 @@
 #include <cstring>
 #include <optional>
 #include <type_traits>
+#include <utility>
+#include <vector>
 
 namespace strafe::renderer {
 
@@ -64,15 +66,19 @@ void MaterialTable::shutdown() {
   }
   materials_.clear();
   data_.clear();
+  free_slots_.clear();
+  free_blocks_.clear();
+  destroyed_.clear();
   device_ = nullptr;
 }
 
 MaterialId MaterialTable::create(gfx::ShaderId shader) {
   const gfx::MaterialLayout &layout = pipelines_->reflection(shader).material;
 
-  Material material{.shader = shader, .offset = alignUp(static_cast<uint32_t>(data_.size()), kMaterialAlignment)};
-  data_.resize(material.offset + layout.size, std::byte{0});
-
+  const Material material{.shader = shader, .offset = allocate(layout.size)};
+  // A reused block holds the last material's bytes, and fields without an
+  // initializer start at zero.
+  std::memset(data_.data() + material.offset, 0, layout.size);
   for (const gfx::MaterialField &field : layout.fields) {
     if (field.type == gfx::MaterialFieldType::Texture) {
       // Slot 0 isn't necessarily the white texture, so textures are packed
@@ -83,10 +89,73 @@ MaterialId MaterialTable::create(gfx::ShaderId shader) {
           data_.data() + material.offset + field.offset, field.default_value.data(), field.default_value.size());
     }
   }
+  return add(material);
+}
 
-  materials_.push_back(std::move(material));
+MaterialId MaterialTable::createInstance(MaterialId parent) {
+  assert(valid(parent) && "Invalid parent MaterialId");
+  const gfx::ShaderId shader = materials_[parent.index].shader;
+  const uint32_t size = pipelines_->reflection(shader).material.size;
+  const uint32_t offset = allocate(size);
+  std::memcpy(data_.data() + offset, data_.data() + materials_[parent.index].offset, size);
+  return add({.shader = shader, .offset = offset, .parent = parent});
+}
+
+void MaterialTable::destroy(MaterialId id) {
+  if (!valid(id)) {
+    log::error("destroy on an invalid material");
+    return;
+  }
+  if (std::ranges::find(destroyed_, id) == destroyed_.end()) {
+    destroyed_.push_back(id);
+  }
+}
+
+void MaterialTable::releaseDestroyed() {
+  for (const MaterialId id : destroyed_) {
+    Material &material = materials_[id.index];
+    // Its instances take over what they inherited from it, so their blocks
+    // and their values stay the same.
+    for (Material &child : materials_) {
+      if (child.alive && child.parent == id) {
+        for (const auto &[name, value] : material.values) {
+          child.values.try_emplace(name, value);
+        }
+        child.parent = material.parent;
+      }
+    }
+    const uint32_t size = pipelines_->reflection(material.shader).material.size;
+    if (size > 0) {
+      free_blocks_.push_back({.offset = material.offset, .size = size});
+    }
+    material = Material{.alive = false};
+    free_slots_.push_back(id.index);
+  }
+  destroyed_.clear();
+}
+
+MaterialId MaterialTable::add(Material material) {
   dirty_.fill(true);
+  if (!free_slots_.empty()) {
+    const uint32_t index = free_slots_.back();
+    free_slots_.pop_back();
+    materials_[index] = std::move(material);
+    return MaterialId{.index = index};
+  }
+  materials_.push_back(std::move(material));
   return MaterialId{.index = static_cast<uint32_t>(materials_.size() - 1)};
+}
+
+uint32_t MaterialTable::allocate(uint32_t size) {
+  const auto reused = std::ranges::find(free_blocks_, size, &Block::size);
+  if (reused != free_blocks_.end()) {
+    const uint32_t offset = reused->offset;
+    free_blocks_.erase(reused);
+    return offset;
+  }
+  const uint32_t offset = alignUp(static_cast<uint32_t>(data_.size()), kMaterialAlignment);
+  data_.resize(offset + size, std::byte{0});
+  return offset;
 }
 
 bool MaterialTable::set(MaterialId id, std::string_view name, const MaterialParam &value) {
@@ -116,8 +185,24 @@ bool MaterialTable::set(MaterialId id, std::string_view name, const MaterialPara
 
   material.values.insert_or_assign(std::string(name), value);
   pack(material, *field, value);
+  packChildren(id, *field, value);
   dirty_.fill(true);
   return true;
+}
+
+void MaterialTable::packChildren(MaterialId parent, const gfx::MaterialField &field, const MaterialParam &value) {
+  std::vector<MaterialId> pending{parent};
+  while (!pending.empty()) {
+    const MaterialId current = pending.back();
+    pending.pop_back();
+    for (uint32_t index = 0; index < materials_.size(); ++index) {
+      const Material &child = materials_[index];
+      if (child.alive && child.parent == current && !child.values.contains(field.name)) {
+        pack(child, field, value);
+        pending.push_back(MaterialId{.index = index});
+      }
+    }
+  }
 }
 
 void MaterialTable::pack(const Material &material, const gfx::MaterialField &field, const MaterialParam &value) {

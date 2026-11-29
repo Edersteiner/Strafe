@@ -1,0 +1,7 @@
+{
+  "components": {
+    "strafe::Name": {"value": "Player"},
+    "strafe::Transform": {},
+    "Player": {}
+  }
+}

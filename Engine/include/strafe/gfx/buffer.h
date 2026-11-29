@@ -4,6 +4,7 @@
 #include <vk_mem_alloc.h>
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 
@@ -18,7 +19,7 @@ struct Buffer {
   VkDeviceSize size = 0;
 };
 
-enum class BufferMemory {
+enum class BufferMemory : uint8_t {
   // Written by the CPU through writeBuffer. Staging buffers and small
   // per-frame data.
   HostWrite,

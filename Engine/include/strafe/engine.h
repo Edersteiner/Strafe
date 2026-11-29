@@ -4,33 +4,41 @@ namespace strafe {
 
 class Application;
 
-namespace renderer {
-class Renderer;
-} // namespace renderer
+namespace ecs {
+class ComponentRegistry;
+class Schedule;
+} // namespace ecs
 
-// What an App can reach of the running engine. Handed to every App callback.
+namespace reflect {
+class TypeRegistry;
+} // namespace reflect
+
+// The running engine itself. Usable from App::onInit until App::onShutdown
+// returns, like Input and Renderer.
 class Engine {
 public:
-  Engine(const Engine &) = delete;
-  Engine &operator=(const Engine &) = delete;
+  Engine() = delete;
 
-  renderer::Renderer &renderer();
-
-  // Width over height of the render target, for projection matrices. 1 while
-  // the window is minimized.
-  float aspect() const;
+  // Every [[reflect]] type of the engine and the app, by name or id.
+  static const reflect::TypeRegistry &types();
+  // Every [[component]] of the engine and the app, by name or id.
+  static const ecs::ComponentRegistry &components();
+  // Every [[system]], in the order each stage runs them.
+  static ecs::Schedule &systems();
 
   // Seconds since the engine started.
-  float time() const;
+  static float time();
 
   // Ends the main loop after the current frame.
-  void quit();
+  static void quit();
 
 private:
   friend class Application;
-  explicit Engine(Application &application) : application_(&application) {}
 
-  Application *application_;
+  static Application &application();
+
+  // Set by Application while the app runs.
+  static Application *application_;
 };
 
 } // namespace strafe

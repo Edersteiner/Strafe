@@ -1,0 +1,8 @@
+# SDL and glm are meant to be used through their umbrella headers, such as
+# SDL3/SDL.h and glm/glm.hpp, so include cleaner shouldn't flag those or ask
+# for the internal headers behind them.
+Diagnostics:
+  Includes:
+    IgnoreHeader:
+      - SDL3/.*
+      - glm/.*
