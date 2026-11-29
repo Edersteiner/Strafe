@@ -121,6 +121,11 @@ public:
     const PoolBase *found = findPool(componentId<T>());
     return found && found->contains(entity);
   }
+  // How many entities have a T.
+  template <Component T> size_t count() const {
+    const PoolBase *found = findPool(componentId<T>());
+    return found ? found->size() : 0;
+  }
   // Null when the entity doesn't have a T.
   template <Component T> T *tryGet(Entity entity) {
     PoolBase *found = findPool(componentId<T>());

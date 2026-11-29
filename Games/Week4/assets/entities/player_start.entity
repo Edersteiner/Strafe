@@ -1,6 +1,0 @@
-{
-  "components": {
-    "strafe::Name": {"value": "PlayerStart"},
-    "strafe::Transform": {}
-  }
-}

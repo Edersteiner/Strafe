@@ -27,7 +27,7 @@ target("Strafe")
 
 -- Turns a target into a Strafe app:
 --
---   target("Week4")
+--   target("Week5")
 --       add_rules("strafe.app")
 --       add_files("src/**.cpp")
 --
@@ -77,7 +77,7 @@ task("new-app")
 
       local name = option.get("name")
       if not name or not name:match("^[%a_][%w_]*$") then
-        raise("The name must be a C++ identifier, e.g. xmake new-app Week4")
+        raise("The name must be a C++ identifier, e.g. xmake new-app Week5")
       end
       if name == "Strafe" then
         raise("Strafe is the engine's target name")
@@ -107,6 +107,6 @@ task("new-app")
       usage = "xmake new-app <Name>",
       description = "Create a new Strafe app in Games/<Name> from Engine/template.",
       options = {
-        { nil, "name", "v", nil, "The app's name, a C++ identifier such as Week4." },
+        { nil, "name", "v", nil, "The app's name, a C++ identifier such as Week5." },
       },
     }

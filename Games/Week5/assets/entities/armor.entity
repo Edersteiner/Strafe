@@ -1,0 +1,8 @@
+{
+  "components": {
+    "strafe::Name": {"value": "Armor"},
+    "strafe::Transform": {},
+    "strafe::MeshRenderer": {"mesh": "assets/models/armor.obj", "material": "assets/materials/armor.material"},
+    "Spinner": {"degrees_per_second": 30}
+  }
+}

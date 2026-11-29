@@ -1,0 +1,7 @@
+{
+  "components": {
+    "strafe::Name": {"value": "Knight statue"},
+    "strafe::Transform": {},
+    "strafe::MeshRenderer": {"mesh": "assets/models/knight.obj", "material": "assets/materials/knight.material"}
+  }
+}

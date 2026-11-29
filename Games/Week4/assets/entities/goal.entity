@@ -1,7 +1,0 @@
-{
-  "components": {
-    "strafe::Name": {"value": "Goal"},
-    "strafe::Transform": {"scale": [2, 2, 2]},
-    "strafe::MeshRenderer": {"mesh": "builtin:sphere", "material": "assets/materials/goal.material"}
-  }
-}

@@ -41,7 +41,7 @@ Tested on Linux and Windows.
 ```sh
 xmake f -m debug    # or -m release
 xmake
-xmake run Week4     # or any other app in Games/
+xmake run Week5     # or any other app in Games/
 ```
 
 Debug builds turn on the validation layers if they're installed. Release builds

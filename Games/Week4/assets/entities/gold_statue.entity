@@ -1,7 +1,0 @@
-{
-  "components": {
-    "strafe::Name": {"value": "Statue"},
-    "strafe::Transform": {"scale": [0.8, 0.8, 0.8]},
-    "strafe::MeshRenderer": {"mesh": "assets/models/suzanne.obj", "material": "assets/materials/gold.material"}
-  }
-}
