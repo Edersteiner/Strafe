@@ -12,8 +12,6 @@
 #include <cassert>
 #include <optional>
 
-#include <imgui.h>
-
 namespace strafe {
 
 bool Application::initialize(const AppConfig &config) {
@@ -189,13 +187,12 @@ void Application::dispatchEvent(const SDL_Event &event) {
 }
 
 void Application::render() {
-  if (swapchain_.requireRecreate()) {
-    if (!swapchain_.recreate(
-            VkExtent2D{.width = static_cast<uint32_t>(width_), .height = static_cast<uint32_t>(height_)})) {
-      log::error("Cannot recreate swapchain!");
-      running_ = false;
-      return;
-    }
+  if (swapchain_.requireRecreate() &&
+      !swapchain_.recreate(
+          VkExtent2D{.width = static_cast<uint32_t>(width_), .height = static_cast<uint32_t>(height_)})) {
+    log::error("Cannot recreate swapchain!");
+    running_ = false;
+    return;
   }
 
   // Minimized, or the swapchain is out of date until the next resize.

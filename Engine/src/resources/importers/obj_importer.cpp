@@ -14,6 +14,7 @@
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include <glm/glm.hpp>
@@ -26,6 +27,7 @@ namespace {
 // Parses the whole token as a number.
 template <typename T> bool tryParseNumber(std::string_view token, T &out) {
   const char *end = token.data() + token.size();
+  // NOLINTNEXTLINE(bugprone-suspicious-stringview-data-usage): from_chars is given the end.
   auto [ptr, ec] = std::from_chars(token.data(), end, out);
   if (ec == std::errc::invalid_argument) {
     log::error("Not a number: {}", token);
@@ -59,7 +61,7 @@ bool tryParseIndex(std::string_view token, size_t defined, bool required, int &o
     out = index - 1;
     return true;
   }
-  if (index < 0 && static_cast<size_t>(-static_cast<int64_t>(index)) <= defined) {
+  if (index < 0 && std::cmp_less_equal(-static_cast<int64_t>(index), defined)) {
     out = static_cast<int>(defined) + index;
     return true;
   }
@@ -85,9 +87,9 @@ bool tryParseVec3Field(std::vector<std::string_view> &tokens, std::string_view l
 // "1/2/3" -> {"1","2","3"}, "1//3" -> {"1","","3"}, "1" -> {"1","",""}
 std::array<std::string_view, 3> splitFaceVertex(std::string_view token) {
   std::array<std::string_view, 3> out{};
-  for (size_t i = 0; i < out.size(); ++i) {
+  for (std::string_view &part : out) {
     const size_t slash = token.find('/');
-    out[i] = token.substr(0, slash);
+    part = token.substr(0, slash);
     if (slash == std::string_view::npos) {
       break;
     }
@@ -288,7 +290,7 @@ std::optional<renderer::MeshData> importObjCustom(const char *file_path) {
     if (idx < 0) {
       return optional && idx == -1;
     }
-    return static_cast<size_t>(idx) < size;
+    return std::cmp_less(idx, size);
   };
 
   // Validate every face index before mesh construction to avoid later checks.
@@ -420,9 +422,9 @@ std::optional<renderer::MeshData> importObjTiny(const char *file_path) {
         renderer::Vertex &vertex = triangle[corner];
 
         // Check out of range indicies
-        if (index.vertex_index < 0 || static_cast<size_t>(index.vertex_index) >= position_count ||
-            index.texcoord_index >= static_cast<int>(uv_count) ||
-            index.normal_index >= static_cast<int>(normal_count)) {
+        if (index.vertex_index < 0 || std::cmp_greater_equal(index.vertex_index, position_count) ||
+            std::cmp_greater_equal(index.texcoord_index, uv_count) ||
+            std::cmp_greater_equal(index.normal_index, normal_count)) {
           log::error(
               "{} references a missing vertex (pos {}, uv {}, nrm {})", file_path, index.vertex_index,
               index.texcoord_index, index.normal_index);

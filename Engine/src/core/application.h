@@ -5,7 +5,6 @@
 #include "strafe/app.h"
 #include "strafe/core/type_registry.h"
 #include "strafe/ecs/component_registry.h"
-#include "strafe/ecs/registry.h"
 #include "strafe/ecs/system.h"
 #include "strafe/engine.h"
 #include "strafe/gfx/device.h"

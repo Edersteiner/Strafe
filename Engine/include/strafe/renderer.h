@@ -1,6 +1,5 @@
 #pragma once
 
-#include "strafe/core/types/transform.h"
 #include "strafe/gfx/pipeline_manager.h"
 #include "strafe/renderer/frame_desc.h"
 #include "strafe/renderer/material.h"
@@ -11,7 +10,6 @@
 #include <cstdint>
 #include <optional>
 #include <span>
-#include <string>
 #include <string_view>
 
 namespace strafe {

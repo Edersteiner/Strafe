@@ -231,9 +231,16 @@ bool Renderer::createPipelines() {
 
 // Load debug view shaders in debug mode
 #ifdef STRAFE_DEBUG
-  wireframe_shader_ = *pipelines_.load("debug/wireframe");
-  normals_shader_ = *pipelines_.load("debug/normals");
-  drawid_shader_ = *pipelines_.load("debug/drawid");
+  const std::optional<gfx::ShaderId> wireframe = pipelines_.load("debug/wireframe");
+  const std::optional<gfx::ShaderId> normals = pipelines_.load("debug/normals");
+  const std::optional<gfx::ShaderId> drawid = pipelines_.load("debug/drawid");
+  if (!wireframe || !normals || !drawid) {
+    log::error("Failed to load the debug view shaders");
+    return false;
+  }
+  wireframe_shader_ = *wireframe;
+  normals_shader_ = *normals;
+  drawid_shader_ = *drawid;
 #endif
 
   const std::optional<gfx::ShaderId> composite = pipelines_.load("composite");
@@ -347,8 +354,8 @@ void Renderer::render(const gfx::FrameContext &ctx) {
   sortDraws(desc);
 
   static_assert(2 * kMaxViews <= gfx::CommandList::kMaxTransitions);
-  std::array<gfx::ImageTransition, 2 * kMaxViews> scene_transitions{};
-  for (uint32_t i = 0; i < view_count; ++i) {
+  std::array<gfx::ImageTransition, size_t{2} * kMaxViews> scene_transitions{};
+  for (size_t i = 0; i < view_count; ++i) {
     const ViewTarget &target = views_[views[i].view_index].target;
     scene_transitions[2 * i] = {
         .image = textures_.image(target.color).handle,
@@ -362,7 +369,7 @@ void Renderer::render(const gfx::FrameContext &ctx) {
         .discard = true,
         .aspect = target.depth.aspect};
   }
-  cmd.transition(std::span(scene_transitions.data(), 2 * view_count));
+  cmd.transition(std::span(scene_transitions.data(), size_t{2} * view_count));
   for (const FrameView &view : views) {
     recordScene(cmd, ctx, desc, view);
   }

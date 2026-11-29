@@ -1,7 +1,8 @@
 #pragma once
 
 #include "strafe/core/math.h"
-#include "strafe/resources.h"
+// Has the Serializer for handles, which the generated JSON code needs.
+#include "strafe/resources.h" // IWYU pragma: keep
 
 #include <string>
 #include <vector>

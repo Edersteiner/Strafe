@@ -6,14 +6,11 @@
 #include "strafe/core/json.h"
 
 #include <array>
-#include <cstddef>
 #include <filesystem>
 #include <format>
 #include <optional>
 #include <string>
 #include <string_view>
-#include <utility>
-#include <vector>
 
 namespace strafe::resources {
 

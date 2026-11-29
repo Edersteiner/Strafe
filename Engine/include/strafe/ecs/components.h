@@ -3,7 +3,8 @@
 #include "strafe/core/types/vec3.h"
 #include "strafe/renderer/material.h"
 #include "strafe/renderer/material_instance.h"
-#include "strafe/resources.h"
+// Has the Serializer for handles, which the generated JSON code needs.
+#include "strafe/resources.h" // IWYU pragma: keep
 
 #include <string>
 #include <string_view>

@@ -1,7 +1,5 @@
 #pragma once
 
-#include "strafe/core/reflect.h"
-
 #include <atomic>
 #include <concepts>
 #include <cstdint>

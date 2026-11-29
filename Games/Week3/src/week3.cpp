@@ -7,7 +7,6 @@
 #include "strafe/resources.h"
 
 #include <cmath>
-#include <optional>
 #include <string_view>
 
 using namespace strafe;

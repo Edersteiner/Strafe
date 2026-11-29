@@ -74,6 +74,7 @@ bool readAttributes(
     }
     if (const auto it = seen.find(name); it != seen.end()) {
       if (it->second != *value) {
+        // NOLINTNEXTLINE(modernize-raw-string-literal): ")" in the text would end a raw string.
         log::error("Shader {}: conflicting [{}(\"{}\")] and [{}(\"{}\")]", shader, name, it->second, name, *value);
         return false;
       }

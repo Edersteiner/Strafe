@@ -1,7 +1,5 @@
 #pragma once
 
-#include "strafe/core/reflect.h"
-
 #include <cstdint>
 
 namespace strafe::input {

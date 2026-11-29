@@ -5,7 +5,8 @@
 #include "strafe/renderer/texture.h"
 #include "strafe/resources/handle.h"
 
-#include <compare>
+// A defaulted <=> returns std::strong_ordering, which needs this.
+#include <compare> // IWYU pragma: keep
 #include <cstdint>
 #include <map>
 #include <optional>

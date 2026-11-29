@@ -2,7 +2,6 @@
 
 #include "strafe/core/log.h"
 #include "strafe/core/math.h"
-#include "strafe/ecs/components.h"
 #include "strafe/ecs/registry.h"
 #include "strafe/engine.h"
 #include "strafe/input.h"
@@ -13,7 +12,6 @@
 
 #include <array>
 #include <cstdint>
-#include <optional>
 
 using namespace strafe;
 

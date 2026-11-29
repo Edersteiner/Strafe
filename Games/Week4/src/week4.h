@@ -3,7 +3,6 @@
 #include "fly_camera.h"
 
 #include "strafe/app.h"
-#include "strafe/console/command.h"
 #include "strafe/resources/handle.h"
 
 #include <array>
