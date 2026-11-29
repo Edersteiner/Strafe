@@ -49,6 +49,12 @@ public:
   // Compiles shaders/<name>.slang and builds its pipeline.
   static std::optional<gfx::ShaderId> loadShader(std::string_view name);
   static std::optional<renderer::MaterialId> createMaterial(gfx::ShaderId shader);
+  // Starts with the parent's values, and follows the parent's changes to any
+  // parameter it doesn't set itself. MaterialInstance owns one for you.
+  static std::optional<renderer::MaterialId> createMaterialInstance(renderer::MaterialId parent);
+  // Frees it at the start of the next frame, so draws already queued still
+  // render.
+  static void destroyMaterial(renderer::MaterialId material);
   // Sets one material field by name.
   static bool setParam(renderer::MaterialId material, std::string_view name, const renderer::MaterialParam &value);
 

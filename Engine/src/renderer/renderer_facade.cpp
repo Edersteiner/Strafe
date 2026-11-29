@@ -33,6 +33,12 @@ std::optional<renderer::MaterialId> Renderer::createMaterial(gfx::ShaderId shade
   return instance().createMaterial(shader);
 }
 
+std::optional<renderer::MaterialId> Renderer::createMaterialInstance(renderer::MaterialId parent) {
+  return instance().createMaterialInstance(parent);
+}
+
+void Renderer::destroyMaterial(renderer::MaterialId material) { instance().destroyMaterial(material); }
+
 bool Renderer::setParam(renderer::MaterialId material, std::string_view name, const renderer::MaterialParam &value) {
   return instance().setParam(material, name, value);
 }

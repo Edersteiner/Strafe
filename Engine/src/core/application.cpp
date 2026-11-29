@@ -221,10 +221,10 @@ void Application::shutdown() {
   if (app_initialized_) {
     app_.onShutdown();
   }
-  unbindFacades();
-  // Components hold handles, so they go before the resources, which go
-  // before the renderer.
+  // Components hold handles and free their material instances through the
+  // facades, so they go first, then the resources, then the renderer.
   entities_.clear();
+  unbindFacades();
   resources_.shutdown();
 
   ui::shutdownImgui();

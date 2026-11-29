@@ -76,12 +76,22 @@ loadMaterial(ResourceManager &resources, renderer::Renderer &renderer, const std
   }
   const json::Reader root = document.root();
 
-  // The shader is read first, since it gives the parameters their types.
-  static constexpr std::array<std::string_view, 2> kFields{"shader", "params"};
+  // The shader or parent is read first, since it gives the parameters their
+  // types.
+  static constexpr std::array<std::string_view, 3> kFields{"shader", "parent", "params"};
   std::optional<std::string> shader_name;
+  std::optional<renderer::MaterialId> parent;
   bool ok = root.forEachMember("a material", [&](std::string_view key, json::Reader member) {
     if (key == "shader") {
       return member.readString(shader_name.emplace());
+    }
+    if (key == "parent") {
+      MaterialHandle handle;
+      if (!resources.read(member, handle)) {
+        return false;
+      }
+      parent = resources.get(handle);
+      return true;
     }
     if (key == "params") {
       return true;
@@ -92,11 +102,12 @@ loadMaterial(ResourceManager &resources, renderer::Renderer &renderer, const std
   if (!ok) {
     return std::nullopt;
   }
-  if (!shader_name) {
-    root.error("a material needs a \"shader\"");
+  if (shader_name.has_value() == parent.has_value()) {
+    root.error(R"(a material needs either a "shader" or a "parent")");
     return std::nullopt;
   }
-  const std::optional<gfx::ShaderId> shader = renderer.loadShader(*shader_name);
+  const std::optional<gfx::ShaderId> shader =
+      parent ? renderer.materialShader(*parent) : renderer.loadShader(*shader_name);
   if (!shader) {
     return std::nullopt;
   }
@@ -131,7 +142,8 @@ loadMaterial(ResourceManager &resources, renderer::Renderer &renderer, const std
     return std::nullopt;
   }
 
-  const std::optional<renderer::MaterialId> material = renderer.createMaterial(*shader);
+  const std::optional<renderer::MaterialId> material =
+      parent ? renderer.createMaterialInstance(*parent) : renderer.createMaterial(*shader);
   if (material) {
     for (const auto &[name, value] : params) {
       renderer.setParam(*material, name, value);

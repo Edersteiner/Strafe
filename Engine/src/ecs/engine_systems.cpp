@@ -8,7 +8,7 @@ namespace strafe::ecs {
 void drawMeshes(const Transform &transform, const MeshRenderer &mesh_renderer) {
   // Null handles, or ones whose loading failed, draw nothing.
   const renderer::MeshId mesh = Resources::get(mesh_renderer.mesh);
-  const renderer::MaterialId material = Resources::get(mesh_renderer.material);
+  const renderer::MaterialId material = mesh_renderer.drawMaterial();
   if (mesh.valid() && material.valid()) {
     Renderer::draw({.mesh = mesh, .material = material, .transform = transform});
   }

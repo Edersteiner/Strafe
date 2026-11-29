@@ -1,1 +1,1 @@
-{"shader": "lit", "params": {"albedo": "assets/textures/redead_grp.png"}}
+{"parent": "assets/materials/lit.material", "params": {"albedo": "assets/textures/redead_grp.png"}}

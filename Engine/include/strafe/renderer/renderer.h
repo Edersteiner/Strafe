@@ -68,6 +68,12 @@ public:
   const gfx::ShaderReflection &shaderReflection(gfx::ShaderId shader) const { return pipelines_.reflection(shader); }
 
   std::optional<MaterialId> createMaterial(gfx::ShaderId shader);
+  // Starts with the parent's values, and follows the parent's changes to any
+  // parameter it doesn't set itself.
+  std::optional<MaterialId> createMaterialInstance(MaterialId parent);
+  // Frees it at the next beginFrame, so draws already queued still render.
+  void destroyMaterial(MaterialId material);
+  gfx::ShaderId materialShader(MaterialId material) const { return materials_.shader(material); }
 
   // Sets one material field by name.
   bool setParam(MaterialId material, std::string_view name, const MaterialParam &value);

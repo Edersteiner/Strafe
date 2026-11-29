@@ -23,8 +23,11 @@ constexpr std::array<const char *, 3> kScenePaths{
 };
 
 constexpr const char *kPlayerModel = "assets/models/suzanne.obj";
-constexpr std::array<Vec4, 2> kPlayerTints{{{0.2f, 0.5f, 0.95f, 1.0f}, {0.95f, 0.25f, 0.3f, 1.0f}}};
-constexpr Vec4 kGoalTint(1.0f, 0.8f, 0.2f, 1.0f);
+constexpr std::array<const char *, 2> kPlayerMaterials{
+    "assets/materials/player_1.material",
+    "assets/materials/player_2.material",
+};
+constexpr const char *kGoalMaterial = "assets/materials/goal.material";
 
 constexpr float kMarkerSize = 0.3f;
 constexpr float kMarkerBackOffset = 0.35f;
@@ -33,14 +36,6 @@ renderer::Camera cameraFor(const FlyCamera &fly_camera) {
   return {
       .transform = {.position = fly_camera.position, .rotation = fly_camera.rotation()},
       .projection = renderer::Perspective{.fov_y = radians(60.0f), .far_plane = 100.0f}};
-}
-
-std::optional<renderer::MaterialId> createTinted(gfx::ShaderId shader, Vec4 tint) {
-  const std::optional<renderer::MaterialId> material = Renderer::createMaterial(shader);
-  if (material) {
-    Renderer::setParam(*material, "tint", tint);
-  }
-  return material;
 }
 
 } // namespace
@@ -55,22 +50,16 @@ bool Week4::onInit() {
   Input::bind("PreviousScene", {input::Key::Left, input::GamepadButton::DpadLeft});
   Input::bind("ReloadScene", {input::Key::R});
 
-  const std::optional<gfx::ShaderId> lit = Renderer::loadShader("lit");
-  if (!lit) {
-    return false;
-  }
   for (size_t i = 0; i < player_materials_.size(); ++i) {
-    const std::optional<renderer::MaterialId> material = createTinted(*lit, kPlayerTints[i]);
-    if (!material) {
+    player_materials_[i] = Resources::load<resources::Material>(kPlayerMaterials[i]);
+    if (!player_materials_[i].valid()) {
       return false;
     }
-    player_materials_[i] = *material;
   }
-  const std::optional<renderer::MaterialId> goal_material = createTinted(*lit, kGoalTint);
-  if (!goal_material) {
+  goal_material_ = Resources::load<resources::Material>(kGoalMaterial);
+  if (!goal_material_.valid()) {
     return false;
   }
-  goal_material_ = *goal_material;
   player_mesh_ = Resources::load<resources::Mesh>(kPlayerModel);
 
   if (!loadScene(0)) {
@@ -160,7 +149,7 @@ void Week4::onRender() {
   if (const scene::Marker *goal = scene_.findMarker("Goal")) {
     Renderer::draw(
         {.mesh = Renderer::primitive(renderer::Primitive::Sphere),
-         .material = goal_material_,
+         .material = Resources::get(goal_material_),
          .transform = {.position = goal->transform.position, .scale = Vec3(2.0f * goal->transform.scale.x)}});
   }
 
@@ -171,7 +160,7 @@ void Week4::onRender() {
     const Quat facing = Quat::fromAxisAngle(Vec3(0.0f, 1.0f, 0.0f), kPi);
     Renderer::draw(
         {.mesh = player_mesh,
-         .material = player_materials_[player],
+         .material = Resources::get(player_materials_[player]),
          .transform = {
              .position = camera.position + rotation * Vec3(0.0f, 0.0f, kMarkerBackOffset),
              .rotation = rotation * facing,

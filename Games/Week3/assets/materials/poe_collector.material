@@ -1,1 +1,1 @@
-{"shader": "lit", "params": {"albedo": "assets/textures/poe_collector_grp.png"}}
+{"parent": "assets/materials/lit.material", "params": {"albedo": "assets/textures/poe_collector_grp.png"}}

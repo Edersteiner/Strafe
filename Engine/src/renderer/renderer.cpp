@@ -257,6 +257,16 @@ std::optional<MaterialId> Renderer::createMaterial(gfx::ShaderId shader) {
   return materials_.create(shader);
 }
 
+std::optional<MaterialId> Renderer::createMaterialInstance(MaterialId parent) {
+  if (!materials_.valid(parent)) {
+    log::error("createMaterialInstance needs a valid parent material");
+    return std::nullopt;
+  }
+  return materials_.createInstance(parent);
+}
+
+void Renderer::destroyMaterial(MaterialId material) { materials_.destroy(material); }
+
 bool Renderer::setParam(MaterialId material, std::string_view name, const MaterialParam &value) {
   return materials_.set(material, name, value);
 }
@@ -266,6 +276,9 @@ std::optional<TextureId> Renderer::createTexture(const TextureData &data, ColorS
 }
 
 void Renderer::beginFrame(float time) {
+  // Last frame's draws are rendered, so nothing can use these any more.
+  materials_.releaseDestroyed();
+
   std::vector<DrawItem> draws = std::move(frame_.draws);
   std::vector<ViewDesc> views = std::move(frame_.views);
   draws.clear();

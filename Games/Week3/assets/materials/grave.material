@@ -1,1 +1,1 @@
-{"shader": "lit", "params": {"albedo": "assets/textures/HeartPieceGrave.png"}}
+{"parent": "assets/materials/lit.material", "params": {"albedo": "assets/textures/HeartPieceGrave.png"}}

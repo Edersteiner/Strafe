@@ -4,7 +4,6 @@
 
 #include "strafe/app.h"
 #include "strafe/console/command.h"
-#include "strafe/renderer/material.h"
 #include "strafe/resources/handle.h"
 #include "strafe/scene/scene.h"
 #include "strafe/scene/scene_renderer.h"
@@ -34,8 +33,8 @@ private:
   size_t scene_index_ = 0;
   strafe::scene::SceneRenderer scene_renderer_;
 
-  std::array<strafe::renderer::MaterialId, kPlayerCount> player_materials_;
-  strafe::renderer::MaterialId goal_material_;
+  std::array<strafe::MaterialHandle, kPlayerCount> player_materials_;
+  strafe::MaterialHandle goal_material_;
   strafe::MeshHandle player_mesh_;
 
   std::array<FlyCamera, kPlayerCount> cameras_;

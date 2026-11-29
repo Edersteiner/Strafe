@@ -46,12 +46,13 @@ template <Kind Resource> Handle<Resource> ResourceManager::acquire(Traits<Resour
   Table<Resource> &resources = mutableTable<Resource>();
   auto found = resources.by_key.find(key);
   if (found == resources.by_key.end()) {
-    // Created before the slot is added, since creating one resource can load
-    // others, which would move the slots.
-    std::optional<typename Traits<Resource>::Id> id = create(key, Traits<Resource>{});
+    // The empty slot goes in first, so a resource that loads itself through
+    // others, like a material its own grandparent, finds it and fails.
+    // Creating can add slots, so the new one is reached by index.
     const auto index = static_cast<uint32_t>(resources.slots.size());
-    resources.slots.push_back({.key = key, .id = id});
-    found = resources.by_key.emplace(std::move(key), index).first;
+    resources.slots.push_back({.key = key});
+    found = resources.by_key.emplace(key, index).first;
+    resources.slots[index].id = create(key, Traits<Resource>{});
   }
   const typename Table<Resource>::Slot &slot = resources.slots[found->second];
   return slot.id ? Handle<Resource>{.index = found->second, .generation = slot.generation} : Handle<Resource>{};
