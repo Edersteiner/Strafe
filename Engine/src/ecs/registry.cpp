@@ -3,7 +3,9 @@
 #include "strafe/ecs/component_registry.h"
 #include "strafe/ecs/components.h"
 
+#include <algorithm>
 #include <cassert>
+#include <functional>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -67,6 +69,8 @@ void Registry::clear() {
   for (const Entity entity : entities()) {
     destroy(entity);
   }
+  // Slots are reused from the back, so the lowest goes there.
+  std::ranges::sort(free_slots_, std::greater{});
 }
 
 Entity Registry::find(std::string_view name) {
@@ -82,6 +86,21 @@ Entity Registry::find(std::string_view name) {
       found = entity;
     }
   }
+  return found;
+}
+
+std::vector<Entity> Registry::findAll(std::string_view name) {
+  std::vector<Entity> found;
+  const PoolBase *names = findPool(componentId<Name>());
+  if (!names) {
+    return found;
+  }
+  for (const Entity entity : names->entities()) {
+    if (tryGet<Name>(entity)->value == name) {
+      found.push_back(entity);
+    }
+  }
+  std::ranges::sort(found, {}, &Entity::index);
   return found;
 }
 

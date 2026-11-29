@@ -1,0 +1,27 @@
+{
+  "name": "The Shaft",
+  "brushes": [
+    {"min": [-6, -0.5, -6], "max": [6, 0, 6], "material": "assets/materials/shaft/floor.material"},
+    {"min": [-6, 0, -6], "max": [-5, 6, 6], "material": "assets/materials/shaft/wall.material"},
+    {"min": [5, 0, -6], "max": [6, 6, 6], "material": "assets/materials/shaft/wall.material"},
+    {"min": [-5, 0, -6], "max": [5, 6, -5], "material": "assets/materials/shaft/wall.material"},
+    {"min": [-5, 0, 5], "max": [5, 6, 6], "material": "assets/materials/shaft/wall.material"},
+    {"min": [-5, 6, -5], "max": [5, 6.5, -1], "material": "assets/materials/shaft/ceiling.material"},
+    {"min": [-5, 6, 1], "max": [5, 6.5, 5], "material": "assets/materials/shaft/ceiling.material"},
+    {"min": [-5, 6, -1], "max": [-1, 6.5, 1], "material": "assets/materials/shaft/ceiling.material"},
+    {"min": [1, 6, -1], "max": [5, 6.5, 1], "material": "assets/materials/shaft/ceiling.material"},
+    {"min": [-1.5, 6.5, -1.5], "max": [-1, 14, 1.5], "material": "assets/materials/shaft/shaft.material"},
+    {"min": [1, 6.5, -1.5], "max": [1.5, 14, 1.5], "material": "assets/materials/shaft/shaft.material"},
+    {"min": [-1, 6.5, -1.5], "max": [1, 14, -1], "material": "assets/materials/shaft/shaft.material"},
+    {"min": [-1, 6.5, 1], "max": [1, 14, 1.5], "material": "assets/materials/shaft/shaft.material"}
+  ],
+  "entities": [
+    {"entity": "builtin:directional_light"},
+    {"entity": "assets/entities/gold_statue.entity", "overrides": {"strafe::Name": {"value": "North"}, "strafe::Transform": {"position": [0, 0.8, -3.5], "rotation": [-30, 0, 0]}}},
+    {"entity": "assets/entities/gold_statue.entity", "overrides": {"strafe::Name": {"value": "East"}, "strafe::Transform": {"position": [3.5, 0.8, 0], "rotation": [-30, -90, 0]}}},
+    {"entity": "assets/entities/gold_statue.entity", "overrides": {"strafe::Name": {"value": "West"}, "strafe::Transform": {"position": [-3.5, 0.8, 0], "rotation": [-30, 90, 0]}}},
+    {"entity": "assets/entities/player_start.entity", "overrides": {"strafe::Transform": {"position": [-2, 1.5, 3.5]}}},
+    {"entity": "assets/entities/player_start.entity", "overrides": {"strafe::Transform": {"position": [2, 1.5, 3.5]}}},
+    {"entity": "assets/entities/goal.entity", "overrides": {"strafe::Transform": {"position": [0, 12, 0], "scale": [1.6, 1.6, 1.6]}}}
+  ]
+}

@@ -13,6 +13,7 @@
 #include "strafe/gfx/swapchain.h"
 #include "strafe/renderer/renderer.h"
 #include "strafe/resources/resource_manager.h"
+#include "strafe/world/world.h"
 
 #include <SDL3/SDL.h>
 
@@ -65,7 +66,7 @@ private:
 
   reflect::TypeRegistry types_;
   ecs::ComponentRegistry components_;
-  ecs::Registry entities_;
+  world::World world_;
   ecs::Schedule systems_;
   // The latest frame's, for the render stage's systems.
   float delta_seconds_ = 0.0f;

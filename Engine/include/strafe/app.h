@@ -25,6 +25,9 @@ public:
   // onRender.
   virtual void onUpdate(float delta_seconds) {}
 
+  // After World::load replaced the entities, before onUpdate.
+  virtual void onMapLoaded() {}
+
   // Fill in Renderer::frame's camera and light, and add draws. Runs once the
   // GPU has a frame to draw into, inside the ImGui frame.
   virtual void onRender() = 0;

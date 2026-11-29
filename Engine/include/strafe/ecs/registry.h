@@ -103,7 +103,8 @@ public:
   size_t size() const { return alive_count_; }
   // Every alive entity, in slot order.
   std::vector<Entity> entities() const;
-  // Destroys every entity. Ids from before stay invalid.
+  // Destroys every entity. Ids from before stay invalid. Entities made
+  // afterwards fill the slots from the first, so they're in slot order.
   void clear();
 
   // Adds or replaces the entity's T.
@@ -144,6 +145,8 @@ public:
 
   // The first alive entity whose Name is name, or null.
   Entity find(std::string_view name);
+  // Every alive entity whose Name is name, in slot order.
+  std::vector<Entity> findAll(std::string_view name);
 
   // Type erased access for files and tools, which know components by name.
   // Null when no entity ever had the component.

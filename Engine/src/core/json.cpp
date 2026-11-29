@@ -89,6 +89,16 @@ namespace {
 // The opening quote of a string value or key in the parsed buffer.
 const char *stringPosition(yyjson_val *value) { return yyjson_is_str(value) ? yyjson_get_str(value) - 1 : nullptr; }
 
+// An array element has no key to point at, so an object element is placed at
+// its first key, which is on the object's own line or close to it.
+const char *elementPosition(yyjson_val *element) {
+  if (yyjson_is_obj(element)) {
+    yyjson_obj_iter keys = yyjson_obj_iter_with(element);
+    return stringPosition(yyjson_obj_iter_next(&keys));
+  }
+  return stringPosition(element);
+}
+
 std::string describe(yyjson_val *value) {
   switch (yyjson_get_type(value)) {
   case YYJSON_TYPE_NULL:
@@ -334,7 +344,7 @@ bool Reader::readFloats(std::initializer_list<float *> values) const {
     if (yyjson_is_num(element)) {
       *value = static_cast<float>(yyjson_get_num(element));
     } else {
-      context_->path.push_back({.index = index, .position = detail::stringPosition(element)});
+      context_->path.push_back({.index = index, .position = detail::elementPosition(element)});
       ok = context_->reader(element).expect(false, "a number") && ok;
       context_->path.pop_back();
     }
@@ -359,7 +369,7 @@ bool Reader::forEachElement(detail::FunctionRef<bool(size_t, Reader)> read) cons
   size_t index = 0;
   yyjson_arr_iter it = yyjson_arr_iter_with(value_);
   while (yyjson_val *element = yyjson_arr_iter_next(&it)) {
-    context_->path.push_back({.index = index, .position = detail::stringPosition(element)});
+    context_->path.push_back({.index = index, .position = detail::elementPosition(element)});
     ok = read(index, context_->reader(element)) && ok;
     context_->path.pop_back();
     ++index;

@@ -1,0 +1,25 @@
+{
+  "name": "The Courtyard",
+  "brushes": [
+    {"min": [-12, -0.5, -12], "max": [12, 0, 12], "material": "assets/materials/courtyard/floor.material"},
+    {"min": [-12, 0, -12], "max": [-11, 1.5, 12], "material": "assets/materials/courtyard/wall.material"},
+    {"min": [11, 0, -12], "max": [12, 1.5, 12], "material": "assets/materials/courtyard/wall.material"},
+    {"min": [-11, 0, -12], "max": [11, 1.5, -11], "material": "assets/materials/courtyard/wall.material"},
+    {"min": [-11, 0, 11], "max": [11, 1.5, 12], "material": "assets/materials/courtyard/wall.material"},
+    {"min": [-5, 0, -6], "max": [-4, 5, -5], "material": "assets/materials/courtyard/stone.material"},
+    {"min": [-5, 0, -1], "max": [-4, 5, 0], "material": "assets/materials/courtyard/stone.material"},
+    {"min": [-5, 0, 4], "max": [-4, 5, 5], "material": "assets/materials/courtyard/stone.material"},
+    {"min": [4, 0, -6], "max": [5, 5, -5], "material": "assets/materials/courtyard/stone.material"},
+    {"min": [4, 0, -1], "max": [5, 5, 0], "material": "assets/materials/courtyard/stone.material"},
+    {"min": [4, 0, 4], "max": [5, 5, 5], "material": "assets/materials/courtyard/stone.material"},
+    {"min": [-2, 0, -2], "max": [2, 0.8, 2], "material": "assets/materials/courtyard/plinth.material"},
+    {"min": [-0.4, 0.8, -0.4], "max": [0.4, 1.6, 0.4], "material": "assets/materials/courtyard/stone.material"}
+  ],
+  "entities": [
+    {"entity": "builtin:directional_light"},
+    {"entity": "assets/entities/statue.entity", "overrides": {"strafe::Transform": {"position": [0, 2.3, 0]}}},
+    {"entity": "assets/entities/player_start.entity", "overrides": {"strafe::Transform": {"position": [-1.5, 1.5, 9]}}},
+    {"entity": "assets/entities/player_start.entity", "overrides": {"strafe::Transform": {"position": [1.5, 1.5, 9]}}},
+    {"entity": "assets/entities/goal.entity", "overrides": {"strafe::Transform": {"position": [0, 2, -8.5]}}}
+  ]
+}

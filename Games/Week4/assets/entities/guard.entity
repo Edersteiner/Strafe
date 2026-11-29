@@ -1,0 +1,7 @@
+{
+  "components": {
+    "strafe::Name": {"value": "Guard"},
+    "strafe::Transform": {"scale": [0.7, 0.7, 0.7]},
+    "strafe::MeshRenderer": {"mesh": "assets/models/suzanne.obj", "material": "assets/materials/guard.material"}
+  }
+}

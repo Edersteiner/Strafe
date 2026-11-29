@@ -1,5 +1,6 @@
 #pragma once
 
+#include "strafe/core/types/vec3.h"
 #include "strafe/renderer/material.h"
 #include "strafe/renderer/material_instance.h"
 #include "strafe/resources.h"
@@ -27,6 +28,18 @@ struct [[component]] MeshRenderer {
   bool setParam(std::string_view name, const renderer::MaterialParam &value);
   // The instance when it was made from material, otherwise material itself.
   renderer::MaterialId drawMaterial() const;
+};
+
+// Light from one direction, like the sun, and the ambient light everywhere.
+struct [[component]] DirectionalLight {
+  Vec3 direction{-0.4f, -1.0f, -0.6f};
+  Vec3 color{1.0f};
+  Vec3 ambient{0.12f, 0.13f, 0.16f};
+};
+
+// The entity definition a map placed the entity from.
+struct [[component]] EntitySource {
+  std::string path;
 };
 
 } // namespace strafe

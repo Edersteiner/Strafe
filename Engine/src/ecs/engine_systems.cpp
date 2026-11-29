@@ -14,4 +14,8 @@ void drawMeshes(const Transform &transform, const MeshRenderer &mesh_renderer) {
   }
 }
 
+void applyLight(const DirectionalLight &light) {
+  Renderer::frame().light = {.direction = light.direction, .color = light.color, .ambient = light.ambient};
+}
+
 } // namespace strafe::ecs

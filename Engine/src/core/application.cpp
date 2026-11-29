@@ -78,6 +78,7 @@ bool Application::registerGenerated() {
 
   generated::registerEngineComponents(components_);
   generated::registerAppComponents(components_);
+  world_.initialize(components_);
 
   generated::registerEngineSystems(systems_);
   generated::registerAppSystems(systems_);
@@ -94,7 +95,7 @@ void Application::bindFacades() {
   Input::manager_ = &input_;
   Renderer::renderer_ = &renderer_;
   Resources::manager_ = &resources_;
-  World::entities_ = &entities_;
+  World::world_ = &world_;
 }
 
 void Application::unbindFacades() {
@@ -103,7 +104,7 @@ void Application::unbindFacades() {
   Input::manager_ = nullptr;
   Renderer::renderer_ = nullptr;
   Resources::manager_ = nullptr;
-  World::entities_ = nullptr;
+  World::world_ = nullptr;
 }
 
 bool Application::initializeVulkan() {
@@ -159,8 +160,11 @@ void Application::run() {
     const uint64_t now_ns = SDL_GetTicksNS();
     delta_seconds_ = static_cast<float>(now_ns - last_ticks_ns) / 1'000'000'000.0f;
     last_ticks_ns = now_ns;
+    if (world_.loadRequested()) {
+      app_.onMapLoaded();
+    }
     app_.onUpdate(delta_seconds_);
-    systems_.run(ecs::Stage::Update, entities_, delta_seconds_);
+    systems_.run(ecs::Stage::Update, world_.entities(), delta_seconds_);
 
     render();
   }
@@ -202,7 +206,8 @@ void Application::render() {
 
   ui::beginRenderImgui(input_.isMouseCaptured());
 
-  systems_.run(ecs::Stage::Render, entities_, delta_seconds_);
+  world_.drawBrushes();
+  systems_.run(ecs::Stage::Render, world_.entities(), delta_seconds_);
   app_.onRender();
   console_.draw();
 
@@ -223,7 +228,7 @@ void Application::shutdown() {
   }
   // Components hold handles and free their material instances through the
   // facades, so they go first, then the resources, then the renderer.
-  entities_.clear();
+  world_.shutdown();
   unbindFacades();
   resources_.shutdown();
 

@@ -169,10 +169,25 @@ template <> struct Serializer<Vec4> {
   static bool read(Reader in, Vec4 &value) { return in.readFloats({&value.x, &value.y, &value.z, &value.w}); }
 };
 
-// [x, y, z, w].
+// Written as [x, y, z, w]. Also read from [x, y, z], Euler angles in degrees,
+// which is easier to write by hand.
 template <> struct Serializer<Quat> {
   static void write(Writer out, const Quat &value) { out.floats({value.x, value.y, value.z, value.w}); }
-  static bool read(Reader in, Quat &value) { return in.readFloats({&value.x, &value.y, &value.z, &value.w}); }
+  static bool read(Reader in, Quat &value) {
+    const std::optional<size_t> size = in.arraySize();
+    if (!size) {
+      return false;
+    }
+    if (*size == 3) {
+      Vec3 degrees;
+      if (!in.readFloats({&degrees.x, &degrees.y, &degrees.z})) {
+        return false;
+      }
+      value = Quat::fromEuler({radians(degrees.x), radians(degrees.y), radians(degrees.z)});
+      return true;
+    }
+    return in.readFloats({&value.x, &value.y, &value.z, &value.w});
+  }
 };
 
 // Four columns of four numbers.

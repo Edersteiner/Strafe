@@ -218,4 +218,14 @@ void resources() {
   printResources<resources::Material>("materials");
 }
 
+void map(const std::optional<std::string> &path) {
+  if (path) {
+    World::load(*path);
+  } else if (World::mapPath().empty()) {
+    Console::print("No map is loaded");
+  } else {
+    Console::print("{} '{}'", World::mapPath(), World::mapName());
+  }
+}
+
 } // namespace strafe::console

@@ -64,4 +64,7 @@ template <> struct Argument<SystemName> {
 // Lists the loaded meshes, textures and materials by path.
 [[command]] void resources();
 
+// Loads a map at the start of the next frame, or shows the loaded one.
+[[command]] void map(const std::optional<std::string> &path);
+
 } // namespace strafe::console
