@@ -47,6 +47,7 @@ class Field:
     access: str  # "public", "protected" or "private".
     attributes: list[Attribute]
     location: Location
+    help: str = ""  # The comment directly above, as one line.
     is_static: bool = False
     is_reference: bool = False
     is_bitfield: bool = False
@@ -58,6 +59,7 @@ class Enumerator:
     value: str | None  # Source text of an explicit value.
     attributes: list[Attribute]
     location: Location
+    help: str = ""  # The comment directly above, as one line.
 
 
 @dataclass
@@ -71,6 +73,7 @@ class Record:
     fields: list[Field]
     location: Location
     end_offset: int  # Byte offset just past the definition.
+    help: str = ""  # The comment directly above, as one line.
     is_template: bool = False
 
     @property
@@ -88,6 +91,7 @@ class Enum:
     enumerators: list[Enumerator]
     location: Location
     end_offset: int
+    help: str = ""  # The comment directly above, as one line.
 
     @property
     def qualified_name(self) -> str:

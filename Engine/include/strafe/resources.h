@@ -68,3 +68,11 @@ template <resources::Kind Resource> struct Serializer<Handle<Resource>> {
 };
 
 } // namespace strafe::json
+
+namespace strafe::reflect {
+
+template <resources::Kind Resource> struct HandleTraits<Handle<Resource>> {
+  static constexpr std::string_view resource = resources::Traits<Resource>::kName;
+};
+
+} // namespace strafe::reflect

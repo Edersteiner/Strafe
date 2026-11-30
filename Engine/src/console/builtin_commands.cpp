@@ -81,6 +81,14 @@ std::string_view describe(reflect::TypeKind kind) {
     return "record";
   case reflect::TypeKind::Enum:
     return "enum";
+  case reflect::TypeKind::Handle:
+    return "handle";
+  case reflect::TypeKind::Optional:
+    return "optional";
+  case reflect::TypeKind::Vector:
+    return "vector";
+  case reflect::TypeKind::Array:
+    return "array";
   }
   return "?";
 }

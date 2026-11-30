@@ -3,11 +3,13 @@ and every [[component]], since components are saved field by field.
 
 [[skip]] leaves a field or enumerator out. [[file]] or [[file("ext")]] makes a
 record a file type with that extension, the snake_case type name by default,
-and lists it in the target's file_types.txt for editor integration.
+and lists it in the target's file_types.txt for editor integration. The
+comment directly above a type, field or enumerator becomes its help.
 """
 
 from __future__ import annotations
 
+import json
 import re
 
 from ..diagnostics import Diagnostics, note
@@ -166,12 +168,13 @@ def _record(record: Record, extension: str | None) -> str:
         f"struct TypeInfo<{type_name}> {{",
         f"  using Type = {type_name};",
         f'  static constexpr std::string_view name = "{record.qualified_name}";',
+        f"  static constexpr std::string_view help = {_string(record.help)};",
     ]
     if extension is not None:
         lines.append(f'  static constexpr std::string_view file_extension = "{extension}";')
     if fields:
         lines.append("  static constexpr auto fields = std::make_tuple(")
-        entries = [f'      field("{f.name}", &Type::{f.name})' for f in fields]
+        entries = [f'      field("{f.name}", &Type::{f.name}{_help_argument(f.help)})' for f in fields]
         lines.append(",\n".join(entries) + ");")
     else:
         lines.append("  static constexpr auto fields = std::make_tuple();")
@@ -187,8 +190,18 @@ def _enum(enum: Enum) -> str:
         f"struct TypeInfo<{type_name}> {{",
         f"  using Type = {type_name};",
         f'  static constexpr std::string_view name = "{enum.qualified_name}";',
+        f"  static constexpr std::string_view help = {_string(enum.help)};",
         f"  static constexpr std::array<Enumerator<Type>, {len(enumerators)}> enumerators{{{{",
     ]
-    lines += [f'      {{"{e.name}", Type::{e.name}}},' for e in enumerators]
+    lines += [f'      {{"{e.name}", Type::{e.name}{_help_argument(e.help)}}},' for e in enumerators]
     lines += ["  }};", "};"]
     return "\n".join(lines)
+
+
+def _string(text: str) -> str:
+    """A C++ string literal. JSON's escapes are a subset of C++'s."""
+    return json.dumps(text, ensure_ascii=False)
+
+
+def _help_argument(text: str) -> str:
+    return f", {_string(text)}" if text else ""

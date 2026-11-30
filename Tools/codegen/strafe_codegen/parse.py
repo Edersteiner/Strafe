@@ -219,6 +219,7 @@ def _record(
         fields=[],
         location=context.location(name_node),
         end_offset=node.end_byte,
+        help=_comment_above(context, _declaration_of(node)),
         is_template=is_template or name_node.type == "template_type",
     )
     inner_scope = [*scope, name]
@@ -274,6 +275,7 @@ def _fields(context: _Context, node: tree_sitter.Node, access: str) -> list[Fiel
             access=access,
             attributes=attributes,
             location=context.location(name),
+            help=_comment_above(context, node),
             is_static=is_static,
             is_reference=is_reference,
             is_bitfield=is_bitfield,
@@ -359,6 +361,15 @@ def _parameters(context: _Context, node: tree_sitter.Node) -> list[Parameter]:
     return found
 
 
+def _declaration_of(node: tree_sitter.Node) -> tree_sitter.Node:
+    """The declaration a type is written in, as in `struct X {};`, whose siblings hold its comment."""
+    parent = node.parent
+    wrappers = (*_FUNCTION_NODES, "type_definition")
+    if parent is not None and parent.type in wrappers and parent.start_byte == node.start_byte:
+        return parent
+    return node
+
+
 def _comment_above(context: _Context, node: tree_sitter.Node) -> str:
     """The comment that ends on the line above, joined into one line."""
     lines: list[str] = []
@@ -396,6 +407,7 @@ def _enum(
                 value=context.text(child.child_by_field_name("value")) or None,
                 attributes=_ours(context.enumerator_attributes.get(name.start_byte, []), context.known.types),
                 location=context.location(name),
+                help=_comment_above(context, child),
             )
         )
     if not attributes and not any(e.attributes for e in enumerators):
@@ -410,6 +422,7 @@ def _enum(
             enumerators=enumerators,
             location=context.location(name_node),
             end_offset=node.end_byte,
+            help=_comment_above(context, _declaration_of(node)),
         )
     )
     _consume(context, attributes)

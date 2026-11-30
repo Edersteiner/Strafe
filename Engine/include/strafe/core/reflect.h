@@ -26,25 +26,37 @@ concept ReflectedEnum = Reflected<T> && std::is_enum_v<T> && requires { TypeInfo
 template <typename T>
 concept FileType = ReflectedRecord<T> && requires { TypeInfo<T>::file_extension; };
 
+// Specialized with the resource kind's name, like "mesh", for a type that
+// refers to a loaded resource and is saved as its path. Handle has one in
+// strafe/resources.h.
+template <typename T> struct HandleTraits;
+
+template <typename T>
+concept ResourceHandle = requires { HandleTraits<T>::resource; };
+
 template <typename Class, typename Member> struct Field {
   using ClassType = Class;
   using MemberType = Member;
 
   std::string_view name;
   Member Class::*pointer;
+  // The comment above the field in its header, as one line.
+  std::string_view help;
 
   constexpr Member &get(Class &object) const { return object.*pointer; }
   constexpr const Member &get(const Class &object) const { return object.*pointer; }
 };
 
 template <typename Class, typename Member>
-constexpr Field<Class, Member> field(std::string_view name, Member Class::*pointer) {
-  return {name, pointer};
+constexpr Field<Class, Member> field(std::string_view name, Member Class::*pointer, std::string_view help = {}) {
+  return {.name = name, .pointer = pointer, .help = help};
 }
 
 template <typename Enum> struct Enumerator {
   std::string_view name;
   Enum value;
+  // The comment above the enumerator in its header, as one line.
+  std::string_view help;
 };
 
 template <Reflected T> constexpr std::string_view typeName() { return TypeInfo<T>::name; }
