@@ -13,6 +13,7 @@
 #include "strafe/renderer/renderer.h"
 #include "strafe/resources/resource_manager.h"
 #include "strafe/world/world.h"
+#include "ui/perf_overlay.h"
 
 #include <SDL3/SDL.h>
 
@@ -46,6 +47,7 @@ public:
   ecs::Schedule &systems() { return systems_; }
   float time() const;
   void quit() { running_ = false; }
+  ui::PerfOverlay &perfOverlay() { return perf_overlay_; }
 
 private:
   bool registerGenerated();
@@ -70,6 +72,7 @@ private:
   // The latest frame's, for the render stage's systems.
   float delta_seconds_ = 0.0f;
   console::ConsoleManager console_;
+  ui::PerfOverlay perf_overlay_;
   // Text from a key that triggered an engine action is dropped so the key
   // that closes the console doesn't type into it.
   bool drop_text_ = false;

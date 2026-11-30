@@ -130,6 +130,11 @@ void debugView(std::optional<renderer::DebugView> view) {
   Console::print("The debug view is {}", reflect::enumName(Renderer::debugView()).value_or("?"));
 }
 
+void perf(std::optional<bool> shown) {
+  Engine::showPerfOverlay(shown.value_or(!Engine::perfOverlayShown()));
+  Console::print("The performance overlay is {}", Engine::perfOverlayShown() ? "on" : "off");
+}
+
 void actions() {
   for (const std::string &name : Input::actionNames()) {
     std::string bindings;

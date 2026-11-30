@@ -158,6 +158,7 @@ void Application::run() {
     const uint64_t now_ns = SDL_GetTicksNS();
     delta_seconds_ = static_cast<float>(now_ns - last_ticks_ns) / 1'000'000'000.0f;
     last_ticks_ns = now_ns;
+    perf_overlay_.record(delta_seconds_);
     if (world_.loadRequested()) {
       app_.onMapLoaded();
     }
@@ -206,6 +207,7 @@ void Application::render() {
   world_.drawBrushes();
   systems_.run(ecs::Stage::Render, world_.entities(), delta_seconds_);
   app_.onRender();
+  perf_overlay_.draw();
   console_.draw();
 
   ui::endRenderImgui();
@@ -258,6 +260,8 @@ Application &Engine::application() {
 const reflect::TypeRegistry &Engine::types() { return application().types(); }
 const ecs::ComponentRegistry &Engine::components() { return application().components(); }
 ecs::Schedule &Engine::systems() { return application().systems(); }
+bool Engine::perfOverlayShown() { return application().perfOverlay().shown; }
+void Engine::showPerfOverlay(bool shown) { application().perfOverlay().shown = shown; }
 float Engine::time() { return application().time(); }
 void Engine::quit() { application().quit(); }
 

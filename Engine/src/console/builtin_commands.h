@@ -43,6 +43,9 @@ template <> struct Argument<SystemName> {
 // Shows or sets what the renderer draws instead of the lit scene.
 [[command]] void debugView(std::optional<renderer::DebugView> view);
 
+// Shows or hides frames per second and frame time, or toggles them.
+[[command]] void perf(std::optional<bool> shown);
+
 // Lists the input actions and what they are bound to.
 [[command]] void actions();
 

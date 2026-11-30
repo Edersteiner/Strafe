@@ -26,6 +26,10 @@ public:
   // Every [[system]], in the order each stage runs them.
   static ecs::Schedule &systems();
 
+  // Frames per second and frame time in the top right corner.
+  static bool perfOverlayShown();
+  static void showPerfOverlay(bool shown);
+
   // Seconds since the engine started.
   static float time();
 
