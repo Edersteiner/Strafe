@@ -205,8 +205,10 @@ bool InputDocument::parse(std::string_view text) {
   // Reading in place needs padding past the end.
   context_->buffer.assign(text);
   context_->buffer.append(YYJSON_PADDING_SIZE, '\0');
+  // Asset files are edited as JSONC, so the formatter's trailing commas and comments are accepted.
+  constexpr yyjson_read_flag kFlags = YYJSON_READ_INSITU | YYJSON_READ_ALLOW_TRAILING_COMMAS | YYJSON_READ_ALLOW_COMMENTS;
   yyjson_read_err error{};
-  context_->document = yyjson_read_opts(context_->buffer.data(), text.size(), YYJSON_READ_INSITU, nullptr, &error);
+  context_->document = yyjson_read_opts(context_->buffer.data(), text.size(), kFlags, nullptr, &error);
   if (context_->document == nullptr) {
     log::error("{}: {}", context_->locate(context_->buffer.data() + error.pos), error.msg);
     return false;

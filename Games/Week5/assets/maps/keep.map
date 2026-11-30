@@ -1,32 +1,137 @@
 {
-  "name": "The Keep",
-  "brushes": [
-    {"min": [-12, -0.5, -12], "max": [12, 0, 12], "material": "assets/materials/brushes/stone_floor.material"},
-    {"min": [-13, 0, -13], "max": [13, 6, -12], "material": "assets/materials/brushes/brick.material"},
-    {"min": [-13, 0, 12], "max": [13, 6, 13], "material": "assets/materials/brushes/brick.material"},
-    {"min": [-13, 0, -12], "max": [-12, 6, 12], "material": "assets/materials/brushes/brick.material"},
-    {"min": [12, 0, -12], "max": [13, 6, 12], "material": "assets/materials/brushes/brick.material"},
-    {"min": [-6.5, 0, -4.5], "max": [-5.5, 6, -3.5], "material": "assets/materials/brushes/pillar.material"},
-    {"min": [5.5, 0, -4.5], "max": [6.5, 6, -3.5], "material": "assets/materials/brushes/pillar.material"},
-    {"min": [-6.5, 0, 3.5], "max": [-5.5, 6, 4.5], "material": "assets/materials/brushes/pillar.material"},
-    {"min": [5.5, 0, 3.5], "max": [6.5, 6, 4.5], "material": "assets/materials/brushes/pillar.material"},
-    {"min": [-2, 0, -11], "max": [2, 1, -8], "material": "assets/materials/brushes/pillar.material"},
-    {"min": [7.5, 0, 6], "max": [9, 1.5, 7.5], "material": "assets/materials/brushes/crate.material"},
-    {"min": [7.5, 1.5, 6], "max": [9, 3, 7.5], "material": "assets/materials/brushes/crate.material"},
-    {"min": [-10.5, 0, -3], "max": [-9, 1.5, -1.5], "material": "assets/materials/brushes/crate.material"},
-    {"min": [9, 0, -6], "max": [10.5, 1.5, -4.5], "material": "assets/materials/brushes/crate.material"}
-  ],
-  "entities": [
-    {"entity": "builtin:directional_light", "overrides": {"strafe::DirectionalLight": {"direction": [-0.5, -1, -0.35], "color": [1, 0.95, 0.85], "ambient": [0.3, 0.28, 0.26]}}},
-    {"entity": "assets/entities/player.entity", "overrides": {"strafe::Transform": {"position": [0, 1.6, 9]}}},
-    {"entity": "assets/entities/gold_key.entity", "overrides": {"strafe::Transform": {"position": [8.25, 3.1, 6.75]}}},
-    {"entity": "assets/entities/gold_key.entity", "overrides": {"strafe::Transform": {"position": [-9.75, 1.6, -2.25]}}},
-    {"entity": "assets/entities/gold_key.entity", "overrides": {"strafe::Transform": {"position": [-8, 0.3, 8]}}},
-    {"entity": "assets/entities/gold_key.entity", "overrides": {"strafe::Transform": {"position": [9.75, 1.6, -5.25]}}},
-    {"entity": "assets/entities/rune.entity", "overrides": {"strafe::Transform": {"position": [0, 1, -9.5]}}},
-    {"entity": "assets/entities/knight_statue.entity", "overrides": {"strafe::Transform": {"position": [-3.5, 0.78, -9.5], "rotation": [0, 180, 0]}}},
-    {"entity": "assets/entities/knight_statue.entity", "overrides": {"strafe::Transform": {"position": [3.5, 0.78, -9.5], "rotation": [0, 180, 0]}}},
-    {"entity": "assets/entities/candle.entity", "overrides": {"strafe::Transform": {"position": [-1.6, 1.29, -8.4]}}},
-    {"entity": "assets/entities/candle.entity", "overrides": {"strafe::Transform": {"position": [1.6, 1.29, -8.4]}}}
-  ]
+	"name": "The Keep",
+	"brushes": [
+		{
+			"min": [-12, -0.5, -12],
+			"max": [12, 0, 12],
+			"material": "assets/materials/brushes/stone_floor.material",
+		},
+		{
+			"min": [-13, 0, -13],
+			"max": [13, 6, -12],
+			"material": "assets/materials/brushes/brick.material",
+		},
+		{
+			"min": [-13, 0, 12],
+			"max": [13, 6, 13],
+			"material": "assets/materials/brushes/brick.material",
+		},
+		{
+			"min": [-13, 0, -12],
+			"max": [-12, 6, 12],
+			"material": "assets/materials/brushes/brick.material",
+		},
+		{
+			"min": [12, 0, -12],
+			"max": [13, 6, 12],
+			"material": "assets/materials/brushes/brick.material",
+		},
+		{
+			"min": [-6.5, 0, -4.5],
+			"max": [-5.5, 6, -3.5],
+			"material": "assets/materials/brushes/pillar.material",
+		},
+		{
+			"min": [5.5, 0, -4.5],
+			"max": [6.5, 6, -3.5],
+			"material": "assets/materials/brushes/pillar.material",
+		},
+		{
+			"min": [-6.5, 0, 3.5],
+			"max": [-5.5, 6, 4.5],
+			"material": "assets/materials/brushes/pillar.material",
+		},
+		{
+			"min": [5.5, 0, 3.5],
+			"max": [6.5, 6, 4.5],
+			"material": "assets/materials/brushes/pillar.material",
+		},
+		{
+			"min": [-2, 0, -11],
+			"max": [2, 1, -8],
+			"material": "assets/materials/brushes/pillar.material",
+		},
+		{
+			"min": [7.5, 0, 6],
+			"max": [9, 1.5, 7.5],
+			"material": "assets/materials/brushes/crate.material",
+		},
+		{
+			"min": [7.5, 1.5, 6],
+			"max": [9, 3, 7.5],
+			"material": "assets/materials/brushes/crate.material",
+		},
+		{
+			"min": [-10.5, 0, -3],
+			"max": [-9, 1.5, -1.5],
+			"material": "assets/materials/brushes/crate.material",
+		},
+		{
+			"min": [9, 0, -6],
+			"max": [10.5, 1.5, -4.5],
+			"material": "assets/materials/brushes/crate.material",
+		},
+	],
+	"entities": [
+		{
+			"entity": "builtin:directional_light",
+			"overrides": {
+				"strafe::DirectionalLight": {
+					"direction": [-0.5, -1, -0.35],
+					"color": [1, 0.95, 0.85],
+					"ambient": [0.15, 0.12, 0.13],
+				},
+			},
+		},
+		{
+			"entity": "assets/entities/player.entity",
+			"overrides": { "strafe::Transform": { "position": [0, 1.6, 9] } },
+		},
+		{
+			"entity": "assets/entities/gold_key.entity",
+			"overrides": { "strafe::Transform": { "position": [8.25, 3.1, 6.75] } },
+		},
+		{
+			"entity": "assets/entities/gold_key.entity",
+			"overrides": { "strafe::Transform": { "position": [-9.75, 1.6, -2.25] } },
+		},
+		{
+			"entity": "assets/entities/gold_key.entity",
+			"overrides": { "strafe::Transform": { "position": [-8, 0.3, 8] } },
+		},
+		{
+			"entity": "assets/entities/gold_key.entity",
+			"overrides": { "strafe::Transform": { "position": [9.75, 1.6, -5.25] } },
+		},
+		{
+			"entity": "assets/entities/rune.entity",
+			"overrides": { "strafe::Transform": { "position": [0, 1, -9.5] } },
+		},
+		{
+			"entity": "assets/entities/knight_statue.entity",
+			"overrides": {
+				"strafe::Transform": {
+					"position": [-3.5, 0.78, -9.5],
+					"rotation": [0, 180, 0],
+				},
+			},
+		},
+		{
+			"entity": "assets/entities/knight_statue.entity",
+			"overrides": {
+				"strafe::Transform": {
+					"position": [3.5, 0.78, -9.5],
+					"rotation": [0, 180, 0],
+				},
+			},
+		},
+		{
+			"entity": "assets/entities/candle.entity",
+			"overrides": { "strafe::Transform": { "position": [-1.6, 1.29, -8.4] } },
+		},
+		{
+			"entity": "assets/entities/candle.entity",
+			"overrides": { "strafe::Transform": { "position": [1.6, 1.29, -8.4] } },
+		},
+	],
 }
