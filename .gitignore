@@ -16,5 +16,8 @@ compile_commands.json
 .zed/debug.json
 
 imgui.ini
+
+# Game data for the editor, written by every build of an app
+.strafe/
 .cache/clangd/index/
 .ruff_cache/

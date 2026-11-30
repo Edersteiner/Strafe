@@ -4,6 +4,7 @@
 #include "strafe/ecs/entity.h"
 
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -15,6 +16,15 @@ class Registry;
 } // namespace strafe::ecs
 
 namespace strafe::world {
+
+struct BuiltinEntity {
+  std::string_view path;
+  // The definition, like the text of a .entity file.
+  std::string_view json;
+};
+
+// The engine's entity definitions, which maps place by path like .entity files.
+std::span<const BuiltinEntity> builtinEntities();
 
 // One entity's components, from a .entity file such as
 // {"components": {"strafe::Name": {"value": "Goal"}, "strafe::Transform": {}}},

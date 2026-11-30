@@ -39,6 +39,7 @@ struct SystemDesc {
   // "path:line" of the declaration, for messages.
   std::string_view source;
   Stage stage = Stage::Update;
+  reflect::Origin origin = reflect::Origin::Engine;
   // Names of systems in the same stage that this one runs before or after.
   std::vector<std::string_view> before;
   std::vector<std::string_view> after;
@@ -153,6 +154,8 @@ public:
 
   // In the default order: engine systems first, then by header and position.
   void add(SystemDesc system);
+  // Given to every system added after this call.
+  void setOrigin(reflect::Origin origin) { origin_ = origin; }
   // Checks every name and order constraint and sorts each stage. Logs every
   // problem, and returns false if there was one.
   bool finalize();
@@ -167,6 +170,7 @@ private:
   // Elements never move, so the order can point into it.
   std::deque<SystemDesc> systems_;
   std::array<std::vector<SystemDesc *>, static_cast<size_t>(Stage::Count)> order_;
+  reflect::Origin origin_ = reflect::Origin::Engine;
 };
 
 } // namespace strafe::ecs

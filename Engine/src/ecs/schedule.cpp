@@ -56,7 +56,10 @@ std::string describeCycle(const Graph &graph, const std::vector<bool> &placed) {
 
 } // namespace
 
-void Schedule::add(SystemDesc system) { systems_.push_back(std::move(system)); }
+void Schedule::add(SystemDesc system) {
+  system.origin = origin_;
+  systems_.push_back(std::move(system));
+}
 
 bool Schedule::finalize() {
   bool ok = true;

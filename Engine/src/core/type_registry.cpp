@@ -42,6 +42,7 @@ const TypeDesc *TypeRegistry::find(TypeId id) const {
 }
 
 void TypeRegistry::insert(TypeDesc desc) {
+  desc.origin = origin_;
   if (const TypeDesc *existing = find(desc.name)) {
     log::error("Type '{}' is registered twice", existing->name);
     failed_ = true;

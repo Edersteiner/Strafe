@@ -49,7 +49,11 @@ STRAFE_BUILTIN_TYPE(Mat4, "strafe::Mat4");
 template <typename T>
 concept Builtin = requires { BuiltinType<T>::name; };
 
-enum class TypeKind : uint8_t { Builtin, Record, Enum, Handle, Optional, Vector, Array };
+// Whether the engine or the game registered a type, component or system.
+enum class [[reflect]] Origin : uint8_t { Engine, Game };
+
+// What a TypeDesc describes, which says which of its members are filled in.
+enum class [[reflect]] TypeKind : uint8_t { Builtin, Record, Enum, Handle, Optional, Vector, Array };
 
 namespace detail {
 
@@ -187,6 +191,8 @@ struct TypeDesc {
   std::string_view name;
   TypeId id;
   TypeKind kind = TypeKind::Builtin;
+  // A handle or container type belongs to whoever's field used it first.
+  Origin origin = Origin::Engine;
   size_t size = 0;
   size_t alignment = 0;
   // The comment above a reflected type in its header, as one line.
@@ -217,6 +223,8 @@ public:
 
   // Adds every BuiltinType above.
   void addBuiltins();
+  // Given to every type added after this call.
+  void setOrigin(Origin origin) { origin_ = origin; }
 
   const TypeDesc *find(std::string_view name) const;
   const TypeDesc *find(TypeId id) const;
@@ -246,6 +254,7 @@ private:
   std::deque<std::string> composite_names_;
   std::unordered_map<std::string, const TypeDesc *, NameHash, std::equal_to<>> by_name_;
   std::unordered_map<uint64_t, const TypeDesc *> by_id_;
+  Origin origin_ = Origin::Engine;
   bool failed_ = false;
 };
 
@@ -324,3 +333,5 @@ void registerEngineTypes(reflect::TypeRegistry &registry);
 void registerAppTypes(reflect::TypeRegistry &registry);
 
 } // namespace strafe::generated
+
+#include "strafe/core/type_registry.gen.h"

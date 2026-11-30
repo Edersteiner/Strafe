@@ -24,6 +24,7 @@ void ComponentRegistry::insert(ComponentDesc desc) {
     log::warn("The component {} is registered twice", desc.name);
     return;
   }
+  desc.origin = origin_;
   const ComponentDesc &added = components_.emplace_back(desc);
   by_id_.emplace(added.id.value, &added);
 }

@@ -73,6 +73,9 @@ in their tags now.
 - `compile_commands.json` is regenerated on every build, so clangd works out of
   the box.
 - Due to codegen, a build is required before the LSP works correctly.
+- Every build of an app also writes `Games/<Name>/.strafe/<Name>.gamedata` by
+  running it with `--dump-reflection <path>`. It lists the game's types,
+  components, built-in entities and systems for the editor, and git ignores it.
 - Formatting and linting follow `.clang-format`, `.clang-tidy` and `.clangd`.
 - `xmake zed` writes Zed tasks (build and run) and debugger configs for every
   app. `xmake new-app` runs it for you, so new apps show up in Zed on their own.

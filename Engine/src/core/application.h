@@ -18,6 +18,7 @@
 #include <SDL3/SDL.h>
 
 #include <cstdint>
+#include <string>
 
 namespace strafe {
 
@@ -34,6 +35,8 @@ public:
   bool initialize(const AppConfig &config);
   void run();
   void shutdown();
+  // Registers the generated code and writes it out, without a window or GPU.
+  bool dumpReflection(const std::string &path, const AppConfig &config);
 
   SDL_Window &window() { return *window_; }
   gfx::Device &device() { return device_; }

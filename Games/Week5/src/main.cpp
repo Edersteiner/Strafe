@@ -1,6 +1,6 @@
 #include "week5.h"
 
-int main() {
+int main(int argc, char **argv) {
   Week5 app;
-  return strafe::run(app, {.title = "Week5"});
+  return strafe::run(argc, argv, app, {.title = "Week5"});
 }

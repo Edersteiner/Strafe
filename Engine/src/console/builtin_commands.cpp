@@ -73,26 +73,6 @@ std::string join(std::span<const std::string_view> names) {
   return text;
 }
 
-std::string_view describe(reflect::TypeKind kind) {
-  switch (kind) {
-  case reflect::TypeKind::Builtin:
-    return "builtin";
-  case reflect::TypeKind::Record:
-    return "record";
-  case reflect::TypeKind::Enum:
-    return "enum";
-  case reflect::TypeKind::Handle:
-    return "handle";
-  case reflect::TypeKind::Optional:
-    return "optional";
-  case reflect::TypeKind::Vector:
-    return "vector";
-  case reflect::TypeKind::Array:
-    return "array";
-  }
-  return "?";
-}
-
 void printHelp(const Command &command) {
   if (command.help.empty()) {
     Console::print("{}", command.usage());
@@ -155,7 +135,8 @@ void actions() {
 
 void types() {
   for (const reflect::TypeDesc &type : Engine::types().types()) {
-    Console::print("{} ({}, {} bytes)", type.name, describe(type.kind), type.size);
+    Console::print(
+        "{} ({}, {} bytes)", type.name, utils::toLower(reflect::enumName(type.kind).value_or("?")), type.size);
   }
 }
 

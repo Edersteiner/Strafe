@@ -1,5 +1,6 @@
 #include "application.h"
 
+#include "core/game_data.h"
 #include "strafe/console.h"
 #include "strafe/core/log.h"
 #include "strafe/gfx/vk_check.h"
@@ -11,6 +12,9 @@
 
 #include <cassert>
 #include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
 
 namespace strafe {
 
@@ -63,6 +67,7 @@ bool Application::registerGenerated() {
   types_.addBuiltins();
   // The engine's first, so a game type that clashes with one is the one reported.
   generated::registerEngineTypes(types_);
+  types_.setOrigin(reflect::Origin::Game);
   generated::registerAppTypes(types_);
   if (types_.failed()) {
     log::error("Failed to register reflected types");
@@ -75,16 +80,25 @@ bool Application::registerGenerated() {
   generated::registerAppCommands(console_.commands());
 
   generated::registerEngineComponents(components_);
+  components_.setOrigin(reflect::Origin::Game);
   generated::registerAppComponents(components_);
   world_.initialize(components_);
 
   generated::registerEngineSystems(systems_);
+  systems_.setOrigin(reflect::Origin::Game);
   generated::registerAppSystems(systems_);
   if (!systems_.finalize()) {
     log::error("Failed to order the systems");
     return false;
   }
   return true;
+}
+
+bool Application::dumpReflection(const std::string &path, const AppConfig &config) {
+  if (!registerGenerated()) {
+    return false;
+  }
+  return writeGameData(path, {.title = config.title, .types = types_, .components = components_, .systems = systems_});
 }
 
 void Application::bindFacades() {
@@ -265,7 +279,20 @@ void Engine::showPerfOverlay(bool shown) { application().perfOverlay().shown = s
 float Engine::time() { return application().time(); }
 void Engine::quit() { application().quit(); }
 
-int run(App &app, const AppConfig &config) {
+int run(int argc, char **argv, App &app, const AppConfig &config) {
+  const std::vector<std::string_view> arguments(argv + 1, argv + argc);
+  if (!arguments.empty() && arguments[0] == "--dump-reflection") {
+    if (arguments.size() != 2) {
+      log::error("Usage: --dump-reflection <path>");
+      return 1;
+    }
+    Application application(app);
+    return application.dumpReflection(std::string(arguments[1]), config) ? 0 : 1;
+  }
+  for (const std::string_view argument : arguments) {
+    log::warn("Ignoring the unknown argument '{}'", argument);
+  }
+
   Application application(app);
   const bool initialized = application.initialize(config);
   if (initialized) {

@@ -1,6 +1,6 @@
 #include "app_template_file.h"
 
-int main() {
+int main(int argc, char **argv) {
   AppTemplateName app;
-  return strafe::run(app, {.title = "AppTemplateName"});
+  return strafe::run(argc, argv, app, {.title = "AppTemplateName"});
 }

@@ -37,6 +37,10 @@ target("Strafe")
 --   shaders/         the app's own shaders, searched first
 --   assets/          the app's assets
 -- The app's shaders/ and assets/ sit next to its xmake.lua and are optional.
+--
+-- It also runs the binary with --dump-reflection to write
+-- .strafe/<name>.gamedata next to the xmake.lua, which is how the editor
+-- learns the game's types, components and systems without linking it.
 rule("strafe.app")
     add_deps("strafe.codegen")
     on_load( function (target)
@@ -62,6 +66,10 @@ rule("strafe.app")
         end
       end
       cprint("${green}[+]${clear} Staged runtime files for %s", target:name())
+
+      local game_data = path.join(target:scriptdir(), ".strafe", target:name() .. ".gamedata")
+      os.vrunv(target:targetfile(), { "--dump-reflection", game_data })
+      cprint("${green}[+]${clear} Wrote %s", path.relative(game_data, os.projectdir()))
     end)
 
 includes("zed.lua")

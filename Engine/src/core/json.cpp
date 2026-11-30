@@ -453,6 +453,8 @@ void Writer::string(std::string_view value) const {
   place(yyjson_mut_strncpy(context_->document, value.data(), value.size()));
 }
 
+void Writer::copy(Reader value) const { place(yyjson_val_mut_copy(context_->document, value.value_)); }
+
 void Writer::floats(std::initializer_list<float> values) const {
   const Writer elements = array();
   for (const float value : values) {

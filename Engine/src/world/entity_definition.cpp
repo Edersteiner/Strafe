@@ -22,12 +22,6 @@ namespace {
 
 constexpr std::string_view kEntityExtension = ".entity";
 
-struct BuiltinEntity {
-  std::string_view path;
-  std::string_view json;
-};
-
-// Engine entities a map places like any .entity file.
 constexpr std::array kBuiltinEntities{
     BuiltinEntity{
         .path = "builtin:directional_light",
@@ -55,6 +49,8 @@ std::optional<std::string> definitionText(const std::string &path) {
 }
 
 } // namespace
+
+std::span<const BuiltinEntity> builtinEntities() { return kBuiltinEntities; }
 
 EntityDefinition::EntityDefinition(std::string path) : path_(std::move(path)), document_(path_) {}
 

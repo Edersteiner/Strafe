@@ -37,7 +37,10 @@ public:
 };
 
 // Opens the window, runs the app until it or the user quits, and tears
-// everything down. Returns the process exit code.
-int run(App &app, const AppConfig &config = {});
+// everything down. Returns the process exit code. Takes main's arguments:
+//
+//   --dump-reflection <path>  writes the game's types, components and systems
+//                             to path for the editor, then exits
+int run(int argc, char **argv, App &app, const AppConfig &config = {});
 
 } // namespace strafe

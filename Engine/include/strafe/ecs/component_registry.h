@@ -16,6 +16,7 @@ namespace strafe::ecs {
 struct ComponentDesc {
   std::string_view name;
   reflect::TypeId id;
+  reflect::Origin origin = reflect::Origin::Engine;
   std::unique_ptr<PoolBase> (*make_pool)() = nullptr;
   bool (*read)(json::Reader in, void *component) = nullptr;
   void (*write)(json::Writer out, const void *component) = nullptr;
@@ -40,6 +41,9 @@ public:
     });
   }
 
+  // Given to every component added after this call.
+  void setOrigin(reflect::Origin origin) { origin_ = origin; }
+
   const ComponentDesc *find(std::string_view name) const;
   const ComponentDesc *find(reflect::TypeId id) const;
 
@@ -51,6 +55,7 @@ private:
 
   std::deque<ComponentDesc> components_;
   std::unordered_map<uint64_t, const ComponentDesc *> by_id_;
+  reflect::Origin origin_ = reflect::Origin::Engine;
 };
 
 } // namespace strafe::ecs

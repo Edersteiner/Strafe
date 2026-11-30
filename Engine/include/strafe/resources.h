@@ -41,7 +41,13 @@ public:
     return manager().table<Resource>();
   }
 
+  // A null handle is written without the manager, so default values can be
+  // written before the engine starts.
   template <resources::Kind Resource> static void write(json::Writer out, Handle<Resource> handle) {
+    if (!handle.valid()) {
+      out.null();
+      return;
+    }
     manager().write(out, handle);
   }
   template <resources::Kind Resource> static bool read(json::Reader in, Handle<Resource> &handle) {
