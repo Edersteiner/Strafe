@@ -37,6 +37,8 @@ Tested on Linux and Windows.
 ## Layout
 
 - `Engine/` is the engine, built as a static library.
+- `Editor/` is the editor, an app built on the engine. It never links a game,
+  and reads what a game has from the `.gamedata` file each of its builds writes.
 - `Games/<Name>/` holds one app each, linked against the engine. Create a new one
   with `xmake new-app <Name>`.
 - `Tools/codegen/` is the Python tool that generates reflection code at build

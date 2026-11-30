@@ -1,0 +1,6 @@
+#include "editor_app.h"
+
+int main(int argc, char **argv) {
+  strafe::editor::EditorApp app;
+  return strafe::run(argc, argv, app, {.title = "Strafe Editor", .width = 1600, .height = 900});
+}

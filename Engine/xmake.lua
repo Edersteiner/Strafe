@@ -41,6 +41,8 @@ target("Strafe")
 -- It also runs the binary with --dump-reflection to write
 -- .strafe/<name>.gamedata next to the xmake.lua, which is how the editor
 -- learns the game's types, components and systems without linking it.
+-- set_values("strafe.gamedata", false) turns that off for an app that isn't
+-- a game.
 rule("strafe.app")
     add_deps("strafe.codegen")
     on_load( function (target)
@@ -67,9 +69,11 @@ rule("strafe.app")
       end
       cprint("${green}[+]${clear} Staged runtime files for %s", target:name())
 
-      local game_data = path.join(target:scriptdir(), ".strafe", target:name() .. ".gamedata")
-      os.vrunv(target:targetfile(), { "--dump-reflection", game_data })
-      cprint("${green}[+]${clear} Wrote %s", path.relative(game_data, os.projectdir()))
+      if target:values("strafe.gamedata") ~= false then
+        local game_data = path.join(target:scriptdir(), ".strafe", target:name() .. ".gamedata")
+        os.vrunv(target:targetfile(), { "--dump-reflection", game_data })
+        cprint("${green}[+]${clear} Wrote %s", path.relative(game_data, os.projectdir()))
+      end
     end)
 
 includes("zed.lua")
