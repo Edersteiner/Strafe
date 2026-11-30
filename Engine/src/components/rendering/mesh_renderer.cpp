@@ -1,4 +1,4 @@
-#include "strafe/ecs/components.h"
+#include "strafe/components/rendering/mesh_renderer.h"
 
 #include "strafe/core/log.h"
 #include "strafe/renderer.h"
@@ -28,6 +28,15 @@ bool MeshRenderer::setParam(std::string_view name, const renderer::MaterialParam
 renderer::MaterialId MeshRenderer::drawMaterial() const {
   const renderer::MaterialId shared = Resources::get(material);
   return shared.valid() && instance.parent() == shared ? instance.id() : shared;
+}
+
+void drawMeshes(const Transform &transform, const MeshRenderer &mesh_renderer) {
+  // Null handles, or ones whose loading failed, draw nothing.
+  const renderer::MeshId mesh = Resources::get(mesh_renderer.mesh);
+  const renderer::MaterialId material = mesh_renderer.drawMaterial();
+  if (mesh.valid() && material.valid()) {
+    Renderer::draw({.mesh = mesh, .material = material, .transform = transform});
+  }
 }
 
 } // namespace strafe

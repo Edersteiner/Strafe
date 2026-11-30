@@ -1,9 +1,9 @@
 #include "console/builtin_commands.h"
 
+#include "strafe/components/core/name.h"
 #include "strafe/console.h"
 #include "strafe/core/type_registry.h"
 #include "strafe/core/utils.h"
-#include "strafe/ecs/components.h"
 #include "strafe/ecs/registry.h"
 #include "strafe/ecs/system.h"
 #include "strafe/engine.h"

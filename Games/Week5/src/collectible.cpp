@@ -2,8 +2,8 @@
 
 #include "player.h"
 
+#include "strafe/components/core/name.h"
 #include "strafe/core/log.h"
-#include "strafe/ecs/components.h"
 
 #include <algorithm>
 #include <vector>

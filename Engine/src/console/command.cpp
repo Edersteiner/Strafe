@@ -1,9 +1,9 @@
 #include "strafe/console/command.h"
 
+#include "strafe/components/core/name.h"
 #include "strafe/console.h"
 #include "strafe/core/log.h"
 #include "strafe/core/utils.h"
-#include "strafe/ecs/components.h"
 #include "strafe/ecs/registry.h"
 #include "strafe/world.h"
 

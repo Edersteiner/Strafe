@@ -4,8 +4,8 @@
 #include "maps.h"
 #include "player.h"
 
+#include "strafe/components/rendering/mesh_renderer.h"
 #include "strafe/core/log.h"
-#include "strafe/ecs/components.h"
 
 using namespace strafe;
 

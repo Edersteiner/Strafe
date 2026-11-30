@@ -1,9 +1,9 @@
 #include "world/entity_definition.h"
 
+#include "strafe/components/world/entity_source.h"
 #include "strafe/core/log.h"
 #include "strafe/core/utils.h"
 #include "strafe/ecs/component_registry.h"
-#include "strafe/ecs/components.h"
 #include "strafe/ecs/registry.h"
 #include "strafe/resources/resource_manager.h"
 
