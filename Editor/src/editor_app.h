@@ -2,6 +2,7 @@
 
 #include "core/game_runner.h"
 #include "core/project.h"
+#include "core/recent_projects.h"
 
 #include "ui/view.h"
 #include "ui/windows/build_output.h"
@@ -39,6 +40,9 @@ public:
   EditorLog &editorLog() { return editor_log_; }
   BuildOutput &buildOutput() { return build_output_; }
   GameRunner &runner() { return runner_; }
+  const RecentProjects &recentProjects() const { return recent_projects_; }
+  // Drops a folder from the recent projects, like one that no longer exists.
+  void forgetRecentProject(std::string_view path);
 
 private:
   EditorLog editor_log_;
@@ -47,6 +51,7 @@ private:
   GameRunner runner_;
 
   std::optional<Project> project_;
+  RecentProjects recent_projects_;
 
   std::vector<std::unique_ptr<View>> views_;
   std::string select_key_;

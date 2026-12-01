@@ -5,6 +5,7 @@
 
 #include "ui/menubar.h"
 
+#include "strafe/app_data.h"
 #include "strafe/core/log.h"
 #include "strafe/game_data.h"
 
@@ -37,6 +38,7 @@ ImGuiWindowClass panelClass(ImGuiID dockspace) {
 } // namespace
 
 bool EditorApp::onInit() {
+  recent_projects_ = AppData::load<RecentProjects>(RecentProjects::kName).value_or(RecentProjects{});
   openView(std::make_unique<StartView>(*this));
   return true;
 }
@@ -163,12 +165,19 @@ bool EditorApp::openProject(const std::filesystem::path &path) {
   project_ = {.root = root, .xmake_project = findXmakeProject(root), .name = name, .game_data = std::move(*data)};
 
   log::info("Opened project {} at {}", name, root.string());
+  recent_projects_.remember(root, project_->game_data.title);
+  AppData::save(RecentProjects::kName, recent_projects_);
 
   // One game per session, so the start view isn't needed again.
   closeView(StartView::kKey);
   openView(std::make_unique<HomeView>(*this));
 
   return true;
+}
+
+void EditorApp::forgetRecentProject(std::string_view path) {
+  recent_projects_.forget(path);
+  AppData::save(RecentProjects::kName, recent_projects_);
 }
 
 bool EditorApp::reloadGameData() {

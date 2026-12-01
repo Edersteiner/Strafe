@@ -24,6 +24,9 @@ public:
   void drawContents() override;
 
 private:
+  // Under the button, one row each, which opens it.
+  void drawRecentProjects();
+
   EditorApp &app_;
   std::string key_{kKey};
   // The card's height from the last frame, which it's centered by, since it
