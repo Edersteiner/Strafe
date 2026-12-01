@@ -18,6 +18,7 @@
 #include <SDL3/SDL.h>
 
 #include <cstdint>
+#include <filesystem>
 #include <string>
 
 namespace strafe {
@@ -81,6 +82,9 @@ private:
   // Text from a key that triggered an engine action is dropped so the key
   // that closes the console doesn't type into it.
   bool drop_text_ = false;
+
+  // AppData's, from AppConfig.
+  std::filesystem::path data_folder_;
 
   SDL_Window *window_ = nullptr;
   bool multi_window_ = false;

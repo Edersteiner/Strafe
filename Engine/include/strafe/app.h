@@ -11,6 +11,7 @@ struct AppConfig {
   int height = 720;
   bool multi_window = false;
   std::string app_id;
+  std::string organization;
 };
 
 // Each game implements this. Engine, Input and Renderer are usable from

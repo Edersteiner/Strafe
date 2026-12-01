@@ -1,6 +1,7 @@
 #include "application.h"
 
 #include "core/game_data.h"
+#include "strafe/app_data.h"
 #include "strafe/console.h"
 #include "strafe/core/json.h"
 #include "strafe/core/log.h"
@@ -22,7 +23,24 @@
 
 namespace strafe {
 
+namespace {
+
+std::filesystem::path dataFolder(const AppConfig &config) {
+  const std::string &name = config.app_id.empty() ? config.title : config.app_id;
+  char *path = SDL_GetPrefPath(config.organization.c_str(), name.c_str());
+  if (path == nullptr) {
+    log::error("There's no folder for the app's data, so AppData can't load or save: {}", SDL_GetError());
+    return {};
+  }
+  std::filesystem::path folder = path;
+  SDL_free(path);
+  return folder;
+}
+
+} // namespace
+
 bool Application::initialize(const AppConfig &config) {
+  data_folder_ = dataFolder(config);
   start_ticks_ns_ = SDL_GetTicksNS();
   console_.initialize(input_);
 
@@ -137,6 +155,7 @@ void Application::bindFacades() {
   Renderer::renderer_ = &renderer_;
   Resources::manager_ = &resources_;
   World::world_ = &world_;
+  AppData::folder_ = &data_folder_;
 }
 
 void Application::unbindFacades() {
@@ -146,6 +165,7 @@ void Application::unbindFacades() {
   Renderer::renderer_ = nullptr;
   Resources::manager_ = nullptr;
   World::world_ = nullptr;
+  AppData::folder_ = nullptr;
 }
 
 bool Application::initializeVulkan() {
