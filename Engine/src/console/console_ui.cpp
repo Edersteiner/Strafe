@@ -1,5 +1,7 @@
 #include "console/console_manager.h"
 
+#include "strafe/ui/theme.h"
+
 #include <imgui.h>
 #include <imgui_internal.h>
 
@@ -34,11 +36,11 @@ ImVec4 lineColor(const Line &line) {
   }
   switch (line.level) {
   case log::Level::Error:
-    return {0.95f, 0.39f, 0.39f, 1.0f};
+    return ui::color(ui::Color::Error);
   case log::Level::Warn:
-    return {0.93f, 0.75f, 0.35f, 1.0f};
+    return ui::color(ui::Color::Warning);
   case log::Level::Info:
-    return {0.67f, 0.70f, 0.75f, 1.0f};
+    return ui::color(ui::Color::Info);
   default:
     return ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
   }

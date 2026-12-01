@@ -18,6 +18,8 @@ bool wantsText();
 // keyboard, so nothing stays hovered and keys don't type into widgets.
 void beginRenderImgui(bool input_captured);
 void endRenderImgui();
+// Draws and presents the ImGui windows outside the main one, with multi_window.
+void renderImguiWindows();
 void shutdownImgui();
 
 } // namespace strafe::ui

@@ -1,13 +1,46 @@
 #pragma once
 
+#include "core/project.h"
+
+#include "ui/view.h"
+#include "ui/windows/editor_log.h"
+#include "ui/windows/game_data_explorer.h"
+
 #include "strafe/app.h"
+
+#include <filesystem>
+#include <optional>
+#include <string_view>
 
 namespace strafe::editor {
 
 class EditorApp : public App {
 public:
   bool onInit() override;
+  void onUpdate(float delta_seconds) override;
   void onRender() override;
+
+  bool openProject(const std::filesystem::path &path);
+  // Asks for a game folder with the system's dialog, then opens it.
+  void chooseProject();
+
+  void openView(std::unique_ptr<View> view);
+  // Closes the view with this key, if one is open, at the start of the next frame.
+  void closeView(std::string_view key);
+
+  std::optional<Project> &project() { return project_; }
+
+  GameDataExplorer &gameDataExplorer() { return game_data_explorer_; }
+  EditorLog &editorLog() { return editor_log_; }
+
+private:
+  EditorLog editor_log_;
+  GameDataExplorer game_data_explorer_;
+
+  std::optional<Project> project_;
+
+  std::vector<std::unique_ptr<View>> views_;
+  std::string select_key_;
 };
 
 } // namespace strafe::editor

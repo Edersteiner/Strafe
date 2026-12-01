@@ -1,0 +1,52 @@
+#pragma once
+
+// Icons from Phosphor's filled set (engine/fonts/Phosphor-Fill.ttf), merged into
+// the UI font, so they work in any ImGui text: ImGui::Text("%s Maps", icon::kMap).
+// More are at https://phosphoricons.com. A name's code point is in the "fill"
+// style.css of the @phosphor-icons/web package, written here as UTF-8.
+namespace strafe::ui::icon {
+
+// A folder with folders inside, closed. Phosphor "folder", U+E24A.
+inline constexpr const char *kFolder = "\xEE\x89\x8A";
+// A folder, open. Phosphor "folder-open", U+E256.
+inline constexpr const char *kFolderOpen = "\xEE\x89\x96";
+// A folder with no folders inside. Phosphor "folder-simple", U+E25A.
+inline constexpr const char *kFolderSimple = "\xEE\x89\x9A";
+// Any file. Phosphor "file", U+E230.
+inline constexpr const char *kFile = "\xEE\x88\xB0";
+// A text file. Phosphor "file-text", U+E23A.
+inline constexpr const char *kFileText = "\xEE\x88\xBA";
+// A texture. Phosphor "image", U+E2CA.
+inline constexpr const char *kImage = "\xEE\x8B\x8A";
+// An entity. Phosphor "cube", U+E1DA.
+inline constexpr const char *kCube = "\xEE\x87\x9A";
+// A mesh. Phosphor "cube-transparent", U+EC7C.
+inline constexpr const char *kMesh = "\xEE\xB1\xBC";
+// A map. Phosphor "map-trifold", U+E31A.
+inline constexpr const char *kMap = "\xEE\x8C\x9A";
+// A material. Phosphor "palette", U+E6C8.
+inline constexpr const char *kPalette = "\xEE\x9B\x88";
+// Source code or a shader. Phosphor "code", U+E1BC.
+inline constexpr const char *kCode = "\xEE\x86\xBC";
+// Reload or rescan. Phosphor "arrows-clockwise", U+E094.
+inline constexpr const char *kRefresh = "\xEE\x82\x94";
+// Search or filter. Phosphor "magnifying-glass", U+E30C.
+inline constexpr const char *kSearch = "\xEE\x8C\x8C";
+// Add. Phosphor "plus", U+E3D4.
+inline constexpr const char *kPlus = "\xEE\x8F\x94";
+// Close or remove. Phosphor "x", U+E4F6.
+inline constexpr const char *kClose = "\xEE\x93\xB6";
+// Done or valid. Phosphor "check", U+E182.
+inline constexpr const char *kCheck = "\xEE\x86\x82";
+// A warning. Phosphor "warning", U+E4E0.
+inline constexpr const char *kWarning = "\xEE\x93\xA0";
+// Information. Phosphor "info", U+E2CE.
+inline constexpr const char *kInfo = "\xEE\x8B\x8E";
+// Between the parts of a path, and a closed section. Phosphor "caret-right", U+E13A.
+inline constexpr const char *kCaretRight = "\xEE\x84\xBA";
+// Settings. Phosphor "gear", U+E270.
+inline constexpr const char *kGear = "\xEE\x89\xB0";
+// The home view. Phosphor "house", U+E2C2.
+inline constexpr const char *kHouse = "\xEE\x8B\x82";
+
+} // namespace strafe::ui::icon

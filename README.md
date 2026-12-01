@@ -59,6 +59,8 @@ Shaders are compiled at startup. The engine's shaders come from `Engine/shaders/
 and an app's own from its `shaders/` folder, both copied next to the app's
 binary on every build along with its `assets/`.
 
+Engine assets like fonts and the icons are copied to each apps output folder.
+
 ## For Teachers!
 
 Each week's assessment is pushed with a tag, `week-1` to `week-5`, so the

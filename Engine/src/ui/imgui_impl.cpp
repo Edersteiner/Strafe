@@ -3,6 +3,7 @@
 #include "core/application.h"
 #include "strafe/renderer/renderer.h"
 
+#include "strafe/core/log.h"
 #include "strafe/gfx/command_list.h"
 #include "strafe/gfx/vk_check.h"
 #include "strafe/ui/theme.h"
@@ -25,12 +26,20 @@ void initializeImgui(Application &app) {
   ImGuiIO &io = ImGui::GetIO();
   io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
   io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+  if (app.multiWindow()) {
+    io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
+  }
 
   float dpi_scale = SDL_GetWindowDisplayScale(&app.window());
   if (dpi_scale <= 0.0f) {
     dpi_scale = 1.0f;
   }
   applyTheme(dpi_scale);
+  if (app.multiWindow()) {
+    ImGuiStyle &style = ImGui::GetStyle();
+    style.WindowRounding = 0.0f;
+    style.Colors[ImGuiCol_WindowBg].w = 1.0f;
+  }
 
   const VkFormat color_format = app.swapchain().format();
 
@@ -59,6 +68,11 @@ void initializeImgui(Application &app) {
       .Allocator = nullptr,
       .CheckVkResultFn = checkVkResult};
   ImGui_ImplVulkan_Init(&init_info);
+  if (app.multiWindow() && (io.BackendFlags & ImGuiBackendFlags_PlatformHasViewports) == 0) {
+    log::warn(
+        "ImGui windows stay inside the main window, since the {} video driver can't place windows",
+        SDL_GetCurrentVideoDriver());
+  }
 
   app.renderer().setOverlay([](gfx::CommandList &cmd) {
     if (ImDrawData *draw_data = ImGui::GetDrawData()) {
@@ -105,6 +119,13 @@ void beginRenderImgui(bool input_captured) {
 }
 
 void endRenderImgui() { ImGui::Render(); }
+
+void renderImguiWindows() {
+  if ((ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_ViewportsEnable) != 0) {
+    ImGui::UpdatePlatformWindows();
+    ImGui::RenderPlatformWindowsDefault();
+  }
+}
 
 void shutdownImgui() {
   ImGui_ImplVulkan_Shutdown();

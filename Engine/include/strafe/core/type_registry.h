@@ -1,5 +1,6 @@
 #pragma once
 
+#include "strafe/core/json_value.h"
 #include "strafe/core/math.h"
 #include "strafe/core/reflect.h"
 
@@ -43,6 +44,8 @@ STRAFE_BUILTIN_TYPE(Vec3, "strafe::Vec3");
 STRAFE_BUILTIN_TYPE(Vec4, "strafe::Vec4");
 STRAFE_BUILTIN_TYPE(Quat, "strafe::Quat");
 STRAFE_BUILTIN_TYPE(Mat4, "strafe::Mat4");
+// Any JSON, for values whose shape is only known at runtime.
+STRAFE_BUILTIN_TYPE(json::Value, "strafe::json::Value");
 
 #undef STRAFE_BUILTIN_TYPE
 

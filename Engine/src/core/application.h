@@ -39,6 +39,7 @@ public:
   bool dumpReflection(const std::string &path, const AppConfig &config);
 
   SDL_Window &window() { return *window_; }
+  bool multiWindow() const { return multi_window_; }
   gfx::Device &device() { return device_; }
   gfx::Swapchain &swapchain() { return swapchain_; }
 
@@ -81,6 +82,7 @@ private:
   bool drop_text_ = false;
 
   SDL_Window *window_ = nullptr;
+  bool multi_window_ = false;
   int width_ = 0, height_ = 0;
 
   gfx::Device device_;

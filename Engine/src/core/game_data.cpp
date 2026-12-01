@@ -1,178 +1,142 @@
 #include "core/game_data.h"
 
 #include "strafe/core/json.h"
+#include "strafe/core/json_value.h"
 #include "strafe/core/log.h"
 #include "strafe/core/reflect.h"
 #include "strafe/core/type_registry.h"
-#include "strafe/core/utils.h"
 #include "strafe/ecs/component_registry.h"
 #include "strafe/ecs/registry.h"
 #include "strafe/ecs/system.h"
+#include "strafe/game_data.h"
 #include "world/entity_definition.h"
 
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
-#include <system_error>
+#include <variant>
+#include <vector>
 
 namespace strafe {
 
 namespace {
 
-// Bumped whenever a reader of an older file would misread a newer one.
-constexpr int64_t kFormatVersion = 1;
-
-// Lowercase, as [[system(stage = "render")]] spells a stage.
-template <reflect::ReflectedEnum Enum> std::string lowerName(Enum value) {
-  return utils::toLower(reflect::enumName(value).value_or("?"));
-}
-
-void writeHelp(json::Writer object, std::string_view help) {
-  if (!help.empty()) {
-    object.member("help").string(help);
-  }
-}
-
 // Types are written by name, so the file reads without knowing how ids are made.
-void writeTypeReference(json::Writer out, const reflect::TypeRegistry &types, reflect::TypeId id) {
-  if (const reflect::TypeDesc *type = types.find(id)) {
-    out.string(type->name);
-  } else {
-    out.null();
-  }
+std::string typeName(const reflect::TypeRegistry &types, reflect::TypeId id) {
+  const reflect::TypeDesc *type = types.find(id);
+  return type != nullptr ? std::string(type->name) : std::string();
 }
 
-void writeStrings(json::Writer out, std::span<const std::string_view> strings) {
-  const json::Writer elements = out.array();
-  for (const std::string_view string : strings) {
-    elements.string(string);
+std::vector<std::string> strings(std::span<const std::string_view> views) { return {views.begin(), views.end()}; }
+
+gamedata::Type describeType(const reflect::TypeRegistry &types, const reflect::TypeDesc &desc) {
+  gamedata::Type type{
+      .name = std::string(desc.name),
+      .kind = desc.kind,
+      .origin = desc.origin,
+      .help = std::string(desc.help),
+      .file_extension = std::string(desc.file_extension),
+      .element = typeName(types, desc.element),
+      .count = desc.count,
+      .resource = std::string(desc.resource),
+  };
+  for (const reflect::FieldDesc &field : desc.fields) {
+    type.fields.push_back(
+        {.name = std::string(field.name), .type = typeName(types, field.type), .help = std::string(field.help)});
   }
+  for (const reflect::EnumeratorDesc &enumerator : desc.enumerators) {
+    type.enumerators.push_back(
+        {.name = std::string(enumerator.name), .value = enumerator.value, .help = std::string(enumerator.help)});
+  }
+  return type;
 }
 
-void writeType(json::Writer out, const reflect::TypeRegistry &types, const reflect::TypeDesc &type) {
-  const json::Writer object = out.object();
-  object.member("name").string(type.name);
-  object.member("kind").string(lowerName(type.kind));
-  object.member("origin").string(lowerName(type.origin));
-  writeHelp(object, type.help);
-  if (!type.file_extension.empty()) {
-    object.member("file_extension").string(type.file_extension);
-  }
-  switch (type.kind) {
-  case reflect::TypeKind::Builtin:
-    break;
-  case reflect::TypeKind::Record: {
-    const json::Writer fields = object.member("fields").array();
-    for (const reflect::FieldDesc &field : type.fields) {
-      const json::Writer member = fields.object();
-      member.member("name").string(field.name);
-      writeTypeReference(member.member("type"), types, field.type);
-      writeHelp(member, field.help);
-    }
-    break;
-  }
-  case reflect::TypeKind::Enum: {
-    const json::Writer enumerators = object.member("enumerators").array();
-    for (const reflect::EnumeratorDesc &enumerator : type.enumerators) {
-      const json::Writer member = enumerators.object();
-      member.member("name").string(enumerator.name);
-      member.member("value").integer(enumerator.value);
-      writeHelp(member, enumerator.help);
-    }
-    break;
-  }
-  case reflect::TypeKind::Handle:
-    object.member("resource").string(type.resource);
-    break;
-  case reflect::TypeKind::Array:
-    object.member("count").unsignedInteger(type.count);
-    [[fallthrough]];
-  case reflect::TypeKind::Optional:
-  case reflect::TypeKind::Vector:
-    writeTypeReference(object.member("element"), types, type.element);
-    break;
-  }
-}
-
-// The values a component starts with when an entity definition adds it.
-void writeComponents(json::Writer out, const ecs::ComponentRegistry &components) {
-  const json::Writer elements = out.array();
-  ecs::Registry scratch;
-  const ecs::Entity entity = scratch.create();
-  for (const ecs::ComponentDesc &component : components.components()) {
-    const json::Writer object = elements.object();
-    object.member("name").string(component.name);
-    object.member("origin").string(lowerName(component.origin));
-    component.write(object.member("default"), scratch.pool(component).getOrAdd(entity));
-  }
-}
-
-// As a map places them, so the editor reads them like any .entity file.
-bool writeBuiltinEntities(json::Writer out) {
-  const json::Writer elements = out.array();
-  bool ok = true;
-  for (const world::BuiltinEntity &builtin : world::builtinEntities()) {
-    json::detail::InputDocument document(builtin.path);
-    if (!document.parse(builtin.json)) {
-      ok = false;
-      continue;
-    }
-    const json::Writer object = elements.object();
-    object.member("path").string(builtin.path);
-    object.member("definition").copy(document.root());
-  }
-  return ok;
-}
-
-void writeSystems(json::Writer out, const ecs::Schedule &schedule) {
-  const json::Writer elements = out.array();
-  for (size_t stage = 0; stage < static_cast<size_t>(ecs::Stage::Count); ++stage) {
-    for (const ecs::SystemDesc *system : schedule.stage(static_cast<ecs::Stage>(stage))) {
-      const json::Writer object = elements.object();
-      object.member("name").string(system->name);
-      object.member("stage").string(lowerName(system->stage));
-      object.member("origin").string(lowerName(system->origin));
-      writeHelp(object, system->help);
-      object.member("source").string(system->source);
-      writeStrings(object.member("before"), system->before);
-      writeStrings(object.member("after"), system->after);
-      writeStrings(object.member("reads"), system->reads);
-      writeStrings(object.member("writes"), system->writes);
-    }
-  }
+// A component's write only takes a json::Writer, so the default goes through
+// text on its way into a json::Value.
+std::optional<json::Value> defaultValue(const ecs::ComponentDesc &component, ecs::Registry &scratch) {
+  json::detail::OutputDocument document(component.name);
+  component.write(document.root(), scratch.pool(component).getOrAdd(scratch.create()));
+  const std::optional<std::string> text = document.finish();
+  return text ? json::fromString<json::Value>(*text, component.name) : std::nullopt;
 }
 
 } // namespace
 
-bool writeGameData(const std::string &path, const GameData &data) {
-  json::detail::OutputDocument document(path);
-  const json::Writer root = document.root().object();
-  root.member("format_version").integer(kFormatVersion);
-  root.member("title").string(data.title);
-  const json::Writer types = root.member("types").array();
-  for (const reflect::TypeDesc &type : data.types.types()) {
-    writeType(types, data.types, type);
+gamedata::GameData describeGame(
+    std::string_view title, const reflect::TypeRegistry &types, const ecs::ComponentRegistry &components,
+    const ecs::Schedule &systems) {
+  gamedata::GameData data{.title = std::string(title)};
+  for (const reflect::TypeDesc &type : types.types()) {
+    data.types.push_back(describeType(types, type));
   }
-  writeComponents(root.member("components"), data.components);
-  const bool builtins_ok = writeBuiltinEntities(root.member("builtin_entities"));
-  writeSystems(root.member("systems"), data.systems);
 
-  const std::optional<std::string> text = document.finish();
-  if (!builtins_ok || !text) {
-    log::error("{}: not written, since the game data had errors", path);
-    return false;
+  ecs::Registry scratch;
+  for (const ecs::ComponentDesc &component : components.components()) {
+    data.components.push_back(
+        {.name = std::string(component.name),
+         .origin = component.origin,
+         .default_value = defaultValue(component, scratch).value_or(json::Value{})});
   }
-  const std::filesystem::path folder = std::filesystem::path(path).parent_path();
-  std::error_code error;
-  if (!folder.empty() && !std::filesystem::create_directories(folder, error) && error) {
-    log::error("{}: can't create the folder: {}", folder.string(), error.message());
-    return false;
+
+  for (const world::BuiltinEntity &builtin : world::builtinEntities()) {
+    data.builtin_entities.push_back(
+        {.path = std::string(builtin.path),
+         .definition = json::fromString<json::Value>(builtin.json, builtin.path).value_or(json::Value{})});
   }
-  return json::detail::writeText(path, *text);
+
+  for (size_t stage = 0; stage < static_cast<size_t>(ecs::Stage::Count); ++stage) {
+    for (const ecs::SystemDesc *system : systems.stage(static_cast<ecs::Stage>(stage))) {
+      data.systems.push_back({
+          .name = std::string(system->name),
+          .stage = system->stage,
+          .origin = system->origin,
+          .help = std::string(system->help),
+          .source = std::string(system->source),
+          .before = strings(system->before),
+          .after = strings(system->after),
+          .reads = strings(system->reads),
+          .writes = strings(system->writes),
+      });
+    }
+  }
+  return data;
 }
+
+namespace gamedata {
+
+std::optional<GameData> load(std::string_view path) {
+  if (!json::detail::hasExtension(path, reflect::TypeInfo<GameData>::file_extension, reflect::typeName<GameData>())) {
+    return std::nullopt;
+  }
+  const std::optional<std::string> text = json::detail::readText(path);
+  if (!text) {
+    return std::nullopt;
+  }
+  // The version is read on its own first, since a newer file can have members
+  // this version's GameData would reject.
+  const std::optional<json::Value> value = json::fromString<json::Value>(*text, path);
+  if (!value) {
+    return std::nullopt;
+  }
+  const json::Value *version = value->find("format_version");
+  const int64_t *number = version != nullptr ? std::get_if<int64_t>(&version->data) : nullptr;
+  if (number == nullptr) {
+    log::error("{}: has no format_version, so it isn't a .gamedata file", path);
+    return std::nullopt;
+  }
+  if (*number != kFormatVersion) {
+    log::error(
+        "{}: is format version {}, and this build reads version {}. Rebuild the game and this tool with the same "
+        "engine",
+        path, *number, kFormatVersion);
+    return std::nullopt;
+  }
+  return json::fromString<GameData>(*text, path);
+}
+
+} // namespace gamedata
 
 } // namespace strafe

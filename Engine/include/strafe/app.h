@@ -9,6 +9,8 @@ struct AppConfig {
   // The window's starting size in screen coordinates.
   int width = 1280;
   int height = 720;
+  bool multi_window = false;
+  std::string app_id;
 };
 
 // Each game implements this. Engine, Input and Renderer are usable from

@@ -46,10 +46,15 @@ private:
 };
 } // namespace detail
 
+// What a JSON value is. Integers and other numbers are told apart, so whole
+// numbers stay whole when read into a json::Value and written again.
+enum class Type : uint8_t { Null, Bool, Integer, Number, String, Array, Object };
+
 // One value of a document being read. Every read checks the JSON's type and
 // logs an error with the file, line and path.
 class Reader {
 public:
+  Type type() const;
   bool isNull() const;
   bool isString() const;
 
@@ -76,7 +81,6 @@ public:
 
 private:
   friend struct detail::ReadContext;
-  friend class Writer;
   Reader(detail::ReadContext *context, yyjson_val *value) : context_(context), value_(value) {}
 
   bool expect(bool matches, std::string_view expected) const;
@@ -97,8 +101,6 @@ public:
   void number(double value) const;
   void string(std::string_view value) const;
   void floats(std::initializer_list<float> values) const;
-  // A copy of a value from a document being read.
-  void copy(Reader value) const;
 
   // Writes an empty array or object here, and returns where its elements or
   // members go.

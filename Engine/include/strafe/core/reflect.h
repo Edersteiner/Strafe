@@ -1,8 +1,11 @@
 #pragma once
 
+#include "strafe/core/utils.h"
+
 #include <array>
 #include <cstddef>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <tuple>
 #include <type_traits>
@@ -84,6 +87,13 @@ template <ReflectedEnum Enum> constexpr std::optional<std::string_view> enumName
   }
   return std::nullopt;
 }
+
+// The enumerator's name, or "?" for a value without one. Owned, so it can be
+// passed on as a C string.
+template <ReflectedEnum Enum> std::string enumLabel(Enum value) { return std::string(enumName(value).value_or("?")); }
+
+// Lowercase, as attributes and file formats spell it, like "render".
+template <ReflectedEnum Enum> std::string lowerEnumLabel(Enum value) { return utils::toLower(enumLabel(value)); }
 
 template <ReflectedEnum Enum> constexpr auto enumNames() {
   std::array<std::string_view, TypeInfo<Enum>::enumerators.size()> names{};

@@ -31,9 +31,13 @@ target("Strafe")
 --       add_rules("strafe.app")
 --       add_files("src/**.cpp")
 --
+-- The target must be named after its folder, so tools such as the editor can
+-- tell an app's name, and so its .gamedata, from the folder alone.
+--
 -- It builds a binary linked against the engine into its own folder,
 -- build/<plat>/<arch>/<mode>/<name>/, and stages the runtime files next to it:
 --   engine/shaders/  the engine's Slang library and materials
+--   engine/fonts/    the UI font and its license
 --   shaders/         the app's own shaders, searched first
 --   assets/          the app's assets
 -- The app's shaders/ and assets/ sit next to its xmake.lua and are optional.
@@ -46,6 +50,10 @@ target("Strafe")
 rule("strafe.app")
     add_deps("strafe.codegen")
     on_load( function (target)
+      local folder = path.filename(target:scriptdir())
+      if folder ~= target:name() then
+        raise("The app %s is in a folder named %s. Name the target after its folder.", target:name(), folder)
+      end
       target:set("kind", "binary")
       target:add("deps", "Strafe")
       target:set("targetdir", path.join(target:targetdir(), target:name()))
@@ -55,6 +63,7 @@ rule("strafe.app")
       local outdir = target:targetdir()
       local staged = {
         { path.join(os.projectdir(), "Engine", "shaders"), path.join(outdir, "engine", "shaders") },
+        { path.join(os.projectdir(), "Engine", "fonts"), path.join(outdir, "engine", "fonts") },
         { path.join(target:scriptdir(), "shaders"), path.join(outdir, "shaders") },
         { path.join(target:scriptdir(), "assets"), path.join(outdir, "assets") },
       }
@@ -69,7 +78,9 @@ rule("strafe.app")
       end
       cprint("${green}[+]${clear} Staged runtime files for %s", target:name())
 
-      if target:values("strafe.gamedata") ~= false then
+      -- false or "false", since editors flag a plain false as the wrong type.
+      local game_data_value = target:values("strafe.gamedata")
+      if game_data_value ~= false and game_data_value ~= "false" then
         local game_data = path.join(target:scriptdir(), ".strafe", target:name() .. ".gamedata")
         os.vrunv(target:targetfile(), { "--dump-reflection", game_data })
         cprint("${green}[+]${clear} Wrote %s", path.relative(game_data, os.projectdir()))

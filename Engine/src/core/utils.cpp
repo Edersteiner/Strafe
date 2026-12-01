@@ -69,4 +69,15 @@ std::optional<std::string_view> closestMatch(std::string_view name, std::span<co
   return best;
 }
 
+std::string join(std::span<const std::string> parts, std::string_view separator) {
+  std::string text;
+  for (const std::string &part : parts) {
+    if (!text.empty()) {
+      text += separator;
+    }
+    text += part;
+  }
+  return text;
+}
+
 } // namespace strafe::utils

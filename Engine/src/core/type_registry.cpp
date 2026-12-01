@@ -29,6 +29,7 @@ void TypeRegistry::addBuiltins() {
   add<Vec4>();
   add<Quat>();
   add<Mat4>();
+  add<json::Value>();
 }
 
 const TypeDesc *TypeRegistry::find(std::string_view name) const {

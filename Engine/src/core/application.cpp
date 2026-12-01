@@ -2,6 +2,7 @@
 
 #include "core/game_data.h"
 #include "strafe/console.h"
+#include "strafe/core/json.h"
 #include "strafe/core/log.h"
 #include "strafe/gfx/vk_check.h"
 #include "strafe/input.h"
@@ -11,9 +12,11 @@
 #include "strafe/world.h"
 
 #include <cassert>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 namespace strafe {
@@ -26,6 +29,16 @@ bool Application::initialize(const AppConfig &config) {
     return false;
   }
 
+  if (!config.app_id.empty()) {
+    SDL_SetHint(SDL_HINT_APP_ID, config.app_id.c_str());
+  }
+  multi_window_ = config.multi_window;
+#ifdef SDL_PLATFORM_LINUX
+  // A normal priority hint, so SDL_VIDEO_DRIVER in the environment still wins.
+  if (multi_window_) {
+    SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "x11,wayland");
+  }
+#endif
   if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
     log::error("Failed to initialise SDL Subsystems: {}", SDL_GetError());
     return false;
@@ -38,6 +51,11 @@ bool Application::initialize(const AppConfig &config) {
     return false;
   }
   SDL_GetWindowSizeInPixels(window_, &width_, &height_);
+  // SDL reads the app id for each window it creates, and every window made
+  // after the main one is ImGui's, so window manager rules can match those.
+  if (multi_window_ && !config.app_id.empty()) {
+    SDL_SetHint(SDL_HINT_APP_ID, (config.app_id + "-imgui").c_str());
+  }
 
   // Gamepads are optional, so the game still runs on keyboard and mouse.
   if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
@@ -98,7 +116,13 @@ bool Application::dumpReflection(const std::string &path, const AppConfig &confi
   if (!registerGenerated()) {
     return false;
   }
-  return writeGameData(path, {.title = config.title, .types = types_, .components = components_, .systems = systems_});
+  const std::filesystem::path folder = std::filesystem::path(path).parent_path();
+  std::error_code error;
+  if (!folder.empty() && !std::filesystem::create_directories(folder, error) && error) {
+    log::error("{}: can't create the folder: {}", folder.string(), error.message());
+    return false;
+  }
+  return json::saveFile(path, describeGame(config.title, types_, components_, systems_));
 }
 
 void Application::bindFacades() {
@@ -149,6 +173,17 @@ void Application::run() {
     SDL_Event event{0};
     while (SDL_PollEvent(&event)) {
       if (event.type == SDL_EVENT_QUIT) {
+        running_ = false;
+        break;
+      }
+      // Other windows are ImGui's, so only it sees their events. Closing the
+      // main window quits even while they're open, when SDL sends no QUIT.
+      SDL_Window *from = SDL_GetWindowFromEvent(&event);
+      if (from != nullptr && from != window_) {
+        ui::processImguiEvent(event);
+        continue;
+      }
+      if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
         running_ = false;
         break;
       }
@@ -228,6 +263,8 @@ void Application::render() {
 
   renderer_.render(*frame);
   frame_ring_.endFrame(*frame, swapchain_);
+  // After the main window's frame, on the same queue and thread.
+  ui::renderImguiWindows();
 }
 
 void Application::shutdown() {

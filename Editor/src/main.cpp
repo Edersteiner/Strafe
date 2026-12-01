@@ -2,5 +2,7 @@
 
 int main(int argc, char **argv) {
   strafe::editor::EditorApp app;
-  return strafe::run(argc, argv, app, {.title = "Strafe Editor", .width = 1600, .height = 900});
+  return strafe::run(
+      argc, argv, app,
+      {.title = "Strafe Editor", .width = 1600, .height = 900, .multi_window = true, .app_id = "strafe-editor"});
 }

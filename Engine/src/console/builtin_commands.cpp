@@ -135,8 +135,9 @@ void actions() {
 
 void types() {
   for (const reflect::TypeDesc &type : Engine::types().types()) {
+    std::optional<std::string_view> origin = reflect::enumName(type.origin);
     Console::print(
-        "{} ({}, {} bytes)", type.name, utils::toLower(reflect::enumName(type.kind).value_or("?")), type.size);
+        "{} ({}, {} bytes) : {}", type.name, reflect::lowerEnumLabel(type.kind), type.size, origin.value_or("?"));
   }
 }
 

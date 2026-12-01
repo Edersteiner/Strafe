@@ -19,7 +19,7 @@ namespace strafe::ecs {
 namespace {
 
 // As [[system(stage = "...")]] spells it.
-std::string stageName(Stage stage) { return utils::toLower(reflect::enumName(stage).value_or("?")); }
+std::string stageName(Stage stage) { return reflect::lowerEnumLabel(stage); }
 
 // The systems of one stage as a graph, by their index in the stage's default order.
 struct Graph {

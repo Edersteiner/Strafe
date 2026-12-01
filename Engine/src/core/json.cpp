@@ -269,6 +269,25 @@ bool writeText(std::string_view path, std::string_view text) {
 
 } // namespace detail
 
+Type Reader::type() const {
+  if (yyjson_is_bool(value_)) {
+    return Type::Bool;
+  }
+  if (yyjson_is_int(value_)) {
+    return Type::Integer;
+  }
+  if (yyjson_is_num(value_)) {
+    return Type::Number;
+  }
+  if (yyjson_is_str(value_)) {
+    return Type::String;
+  }
+  if (yyjson_is_arr(value_)) {
+    return Type::Array;
+  }
+  return yyjson_is_obj(value_) ? Type::Object : Type::Null;
+}
+
 bool Reader::isNull() const { return yyjson_is_null(value_); }
 
 bool Reader::isString() const { return yyjson_is_str(value_); }
@@ -452,8 +471,6 @@ void Writer::number(double value) const {
 void Writer::string(std::string_view value) const {
   place(yyjson_mut_strncpy(context_->document, value.data(), value.size()));
 }
-
-void Writer::copy(Reader value) const { place(yyjson_val_mut_copy(context_->document, value.value_)); }
 
 void Writer::floats(std::initializer_list<float> values) const {
   const Writer elements = array();
