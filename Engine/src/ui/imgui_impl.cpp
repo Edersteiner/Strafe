@@ -5,18 +5,120 @@
 
 #include "strafe/core/log.h"
 #include "strafe/gfx/command_list.h"
+#include "strafe/gfx/framering.h"
 #include "strafe/gfx/vk_check.h"
 #include "strafe/ui/theme.h"
+#include "ui/view_textures.h"
 
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_vulkan.h>
 
+#include <cstdint>
+#include <unordered_map>
+#include <vector>
+
 namespace strafe::ui {
 
 namespace {
 static void checkVkResult(VkResult err) { VK_CHECK(err); }
+
+// An offscreen view's target, registered with the ImGui backend.
+struct ViewTexture {
+  VkImageView image_view = VK_NULL_HANDLE;
+  VkDescriptorSet set = VK_NULL_HANDLE;
+  uint64_t last_used_frame = 0;
+};
+
+// A registration a frame in flight may still draw with.
+struct RetiredTexture {
+  VkDescriptorSet set = VK_NULL_HANDLE;
+  uint64_t free_after_frame = 0;
+};
+
+// Kept shorter than the renderer keeps an unused view's target, so a
+// registration never outlives the image it points at.
+constexpr uint64_t kViewTextureKeepFrames = 60;
+
+// The font atlas's, and room for the views shown in ImGui: a few a frame, and
+// the registrations a resize retired until frames in flight are done with them.
+constexpr uint32_t kDescriptorPoolSize = IMGUI_IMPL_VULKAN_MINIMUM_SAMPLED_IMAGE_POOL_SIZE + 64;
+
+struct ViewTextures {
+  renderer::Renderer *renderer = nullptr;
+  std::unordered_map<uint32_t, ViewTexture> views;
+  std::vector<RetiredTexture> retired;
+  uint64_t frame = 0;
+};
+
+ViewTextures &viewTextures() {
+  static ViewTextures textures;
+  return textures;
+}
+
+void retire(VkDescriptorSet set) {
+  ViewTextures &textures = viewTextures();
+  textures.retired.push_back({.set = set, .free_after_frame = textures.frame + gfx::FrameRing::kMaxFramesInFlight});
+}
+
+// Once a frame: frees what no frame in flight can use any more, and retires
+// views nothing asked for lately.
+void updateViewTextures() {
+  ViewTextures &textures = viewTextures();
+  ++textures.frame;
+  std::erase_if(textures.views, [&](const auto &entry) {
+    const bool unused = textures.frame - entry.second.last_used_frame > kViewTextureKeepFrames;
+    if (unused) {
+      retire(entry.second.set);
+    }
+    return unused;
+  });
+  std::erase_if(textures.retired, [&](const RetiredTexture &texture) {
+    const bool done = textures.frame > texture.free_after_frame;
+    if (done) {
+      ImGui_ImplVulkan_RemoveTexture(texture.set);
+    }
+    return done;
+  });
+}
+
+// With the GPU idle, before the backend goes.
+void freeViewTextures() {
+  ViewTextures &textures = viewTextures();
+  for (const auto &[id, texture] : textures.views) {
+    ImGui_ImplVulkan_RemoveTexture(texture.set);
+  }
+  for (const RetiredTexture &texture : textures.retired) {
+    ImGui_ImplVulkan_RemoveTexture(texture.set);
+  }
+  textures = {};
+}
+
 } // namespace
+
+namespace detail {
+
+ImTextureID viewTexture(renderer::ViewId id, renderer::ViewSize size) {
+  ViewTextures &textures = viewTextures();
+  const VkImageView image_view = textures.renderer->prepareOffscreenView(id, size);
+  if (image_view == VK_NULL_HANDLE) {
+    return ImTextureID_Invalid;
+  }
+  ViewTexture &texture = textures.views[id.value];
+  texture.last_used_frame = textures.frame;
+  // A resize makes a new image while the old one is still alive, so the view
+  // handle changes and a frame in flight can keep drawing with the old one.
+  if (texture.image_view != image_view) {
+    if (texture.set != VK_NULL_HANDLE) {
+      retire(texture.set);
+    }
+    texture.set = ImGui_ImplVulkan_AddTexture(image_view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    texture.image_view = image_view;
+  }
+  return reinterpret_cast<ImTextureID>(texture.set);
+}
+
+} // namespace detail
 
 void initializeImgui(Application &app) {
   const renderer::Renderer &renderer = app.renderer();
@@ -52,7 +154,7 @@ void initializeImgui(Application &app) {
       .QueueFamily = app.device().graphicsQueueFamily(),
       .Queue = app.device().graphicsQueue(),
       .DescriptorPool = nullptr,
-      .DescriptorPoolSize = IMGUI_IMPL_VULKAN_MINIMUM_SAMPLER_POOL_SIZE,
+      .DescriptorPoolSize = kDescriptorPoolSize,
       .MinImageCount = 2,
       .ImageCount = app.swapchain().imageCount(),
       .PipelineCache = nullptr, // No pipeline cache yet
@@ -68,6 +170,7 @@ void initializeImgui(Application &app) {
       .Allocator = nullptr,
       .CheckVkResultFn = checkVkResult};
   ImGui_ImplVulkan_Init(&init_info);
+  viewTextures().renderer = &app.renderer();
   if (app.multiWindow() && (io.BackendFlags & ImGuiBackendFlags_PlatformHasViewports) == 0) {
     log::warn(
         "ImGui windows stay inside the main window, since the {} video driver can't place windows",
@@ -113,6 +216,7 @@ void beginRenderImgui(bool input_captured) {
     io.ConfigFlags &= ~kCapturedFlags;
   }
 
+  updateViewTextures();
   ImGui_ImplVulkan_NewFrame();
   ImGui_ImplSDL3_NewFrame();
   ImGui::NewFrame();
@@ -128,6 +232,7 @@ void renderImguiWindows() {
 }
 
 void shutdownImgui() {
+  freeViewTextures();
   ImGui_ImplVulkan_Shutdown();
   ImGui_ImplSDL3_Shutdown();
   ImGui::DestroyContext();

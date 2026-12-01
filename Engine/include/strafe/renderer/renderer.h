@@ -90,6 +90,16 @@ public:
   using OverlayFn = std::function<void(gfx::CommandList &cmd)>;
   void setOverlay(OverlayFn overlay) { overlay_ = std::move(overlay); }
 
+  // Creates or resizes the target of a view this frame renders offscreen,
+  // before the frame does, so the UI can show its image the same frame. The
+  // image view reads the sRGB bytes unconverted, see kViewRawFormat. It's null
+  // when the target can't be created, and changes whenever the size does.
+  VkImageView prepareOffscreenView(ViewId id, ViewSize size);
+
+  // Searched before the directories the renderer started with. Shaders
+  // already loaded keep the files they came from.
+  void addShaderDirectory(std::string directory);
+
 private:
   static constexpr uint32_t kMaxViews = 4;
   // A view missing from FrameDesc keeps its target this many frames, so
@@ -109,8 +119,9 @@ private:
     const ViewDesc *desc = nullptr;
     // Into views_, stable for the frame because eviction runs first.
     uint32_t view_index = 0;
-    // The region in swapchain pixels.
+    // The region in swapchain pixels. Unused for an offscreen view.
     VkRect2D rect{};
+    bool offscreen = false;
     VkDeviceAddress frame_data = 0;
   };
 

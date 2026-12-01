@@ -19,12 +19,16 @@ struct ImageDesc {
   // Gives the image its own memory block. Worth it for large render targets
   // that are recreated on resize, wasteful for small textures.
   bool dedicated = false;
+  VkFormat raw_format = VK_FORMAT_UNDEFINED;
 };
 
 struct Image {
   VkImage handle = VK_NULL_HANDLE;
   // Covers every mip level.
   VkImageView view = VK_NULL_HANDLE;
+  // In ImageDesc::raw_format, when that was set.
+  VkImageView raw_view = VK_NULL_HANDLE;
+  VkFormat raw_format = VK_FORMAT_UNDEFINED;
   VmaAllocation allocation = VK_NULL_HANDLE;
   VkFormat format = VK_FORMAT_UNDEFINED;
   VkImageAspectFlags aspect = 0;

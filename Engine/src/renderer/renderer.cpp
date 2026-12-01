@@ -185,6 +185,16 @@ std::optional<uint32_t> Renderer::prepareView(ViewId id, VkExtent2D target_exten
   return index;
 }
 
+VkImageView Renderer::prepareOffscreenView(ViewId id, ViewSize size) {
+  if (size.width == 0 || size.height == 0) {
+    return VK_NULL_HANDLE;
+  }
+  const std::optional<uint32_t> index = prepareView(id, {.width = size.width, .height = size.height});
+  return index ? textures_.image(views_[*index].target.color).raw_view : VK_NULL_HANDLE;
+}
+
+void Renderer::addShaderDirectory(std::string directory) { pipelines_.addShaderDirectory(std::move(directory)); }
+
 void Renderer::evictUnusedViews() {
   for (View &view : views_) {
     if (frame_count_ - view.last_used_frame > kViewKeepFrames) {
@@ -321,12 +331,14 @@ void Renderer::render(const gfx::FrameContext &ctx) {
     const bool duplicate =
         std::ranges::any_of(earlier, [&](const FrameView &other) { return other.desc->id == view_desc.id; });
     assert(!duplicate && "Two views in one frame share an id");
-    const VkRect2D rect = pixelRect(view_desc.region, screen);
+    const bool offscreen = view_desc.offscreen.has_value();
+    const VkRect2D rect = offscreen ? VkRect2D{.extent = {view_desc.offscreen->width, view_desc.offscreen->height}}
+                                    : pixelRect(view_desc.region, screen);
     if (duplicate || rect.extent.width == 0 || rect.extent.height == 0) {
       continue;
     }
     const std::optional<uint32_t> index =
-        prepareView(view_desc.id, scaledExtent(rect.extent, view_desc.resolution_scale));
+        prepareView(view_desc.id, offscreen ? rect.extent : scaledExtent(rect.extent, view_desc.resolution_scale));
     if (!index) {
       continue;
     }
@@ -346,7 +358,11 @@ void Renderer::render(const gfx::FrameContext &ctx) {
     gfx::writeBuffer(*device_, frame_buffer, std::as_bytes(std::span(&frame_data, 1)), offset);
 
     frame_views[view_count++] = {
-        .desc = &view_desc, .view_index = *index, .rect = rect, .frame_data = frame_buffer.address + offset};
+        .desc = &view_desc,
+        .view_index = *index,
+        .rect = rect,
+        .offscreen = offscreen,
+        .frame_data = frame_buffer.address + offset};
   }
   const std::span<const FrameView> views(frame_views.data(), view_count);
 
@@ -471,6 +487,10 @@ void Renderer::recordComposite(gfx::CommandList &cmd, const gfx::FrameContext &c
   }
 
   for (const FrameView &view : views) {
+    // Shown by the UI instead, which samples the target after this pass.
+    if (view.offscreen) {
+      continue;
+    }
     cmd.setViewport(view.rect);
     cmd.setScissor(view.rect);
     cmd.pushConstants(

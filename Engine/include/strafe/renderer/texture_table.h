@@ -38,7 +38,8 @@ public:
   std::optional<TextureId> create(const TextureData &data, ColorSpace color_space);
 
   // An image the GPU renders into and later samples. It starts undefined.
-  std::optional<TextureId> createTarget(VkExtent2D extent, VkFormat format);
+  // raw_format as in gfx::ImageDesc, kept when the target is resized.
+  std::optional<TextureId> createTarget(VkExtent2D extent, VkFormat format, VkFormat raw_format = VK_FORMAT_UNDEFINED);
 
   // Replaces the target's image and keeps its id. The bindless slot changes,
   // so materials sampling it must set the parameter again.

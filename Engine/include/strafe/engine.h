@@ -1,5 +1,7 @@
 #pragma once
 
+#include <filesystem>
+
 namespace strafe {
 
 class Application;
@@ -29,6 +31,12 @@ public:
   // Frames per second and frame time in the top right corner.
   static bool perfOverlayShown();
   static void showPerfOverlay(bool shown);
+
+  // Loads the game's files from folder from now on: assets by the same
+  // relative paths, and shaders from its shaders/ before the engine's. For a
+  // tool like the editor, which works on a game in another folder. Anything
+  // loaded before keeps the files it came from.
+  static void setContentRoot(const std::filesystem::path &folder);
 
   // Seconds since the engine started.
   static float time();

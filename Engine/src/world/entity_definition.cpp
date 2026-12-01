@@ -45,7 +45,7 @@ std::optional<std::string> definitionText(const std::string &path) {
     log::error("{}: an entity definition is a {} file", path, kEntityExtension);
     return std::nullopt;
   }
-  return json::detail::readText(utils::basePath() + path);
+  return json::detail::readText(utils::contentPath(path));
 }
 
 } // namespace

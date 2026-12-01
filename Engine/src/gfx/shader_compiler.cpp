@@ -303,6 +303,10 @@ bool reflectMaterial(slang::ProgramLayout *layout, ShaderReflection &reflection)
 
 ShaderCompiler::~ShaderCompiler() { shutdown(); }
 
+void ShaderCompiler::addSearchPath(std::string search_path) {
+  search_paths_.insert(search_paths_.begin(), std::move(search_path));
+}
+
 bool ShaderCompiler::initialize(std::vector<std::string> search_paths) {
   search_paths_ = std::move(search_paths);
   if (SLANG_FAILED(slang::createGlobalSession(&global_session_))) {

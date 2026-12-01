@@ -12,7 +12,7 @@
 namespace strafe::resources {
 
 std::optional<renderer::TextureData> importImage(const char *file_path) {
-  const std::string path = utils::basePath() + file_path;
+  const std::string path = utils::contentPath(file_path);
 
   constexpr int kChannels = 4;
   int width = 0;

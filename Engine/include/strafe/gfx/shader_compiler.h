@@ -45,6 +45,8 @@ public:
   // Compiles every entry point in the module and fills in its reflection.
   // Fails on unexpected attributes.
   std::optional<CompiledShader> compile(std::string_view module_name);
+  // Before the others, so its shaders replace theirs by name.
+  void addSearchPath(std::string search_path);
 
 private:
   bool createSession();

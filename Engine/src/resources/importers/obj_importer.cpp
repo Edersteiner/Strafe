@@ -124,9 +124,9 @@ constexpr bool kDebugLog = false;
 
 std::optional<renderer::MeshData> importObjCustom(const char *file_path) {
   // Load file
-  std::ifstream obj_file(utils::basePath() + file_path);
+  std::ifstream obj_file(utils::contentPath(file_path));
   if (!obj_file) {
-    log::error("Failed to load: {}", utils::basePath() + file_path);
+    log::error("Failed to load: {}", utils::contentPath(file_path));
     return std::nullopt;
   }
 
@@ -385,7 +385,7 @@ std::optional<renderer::MeshData> importObjTiny(const char *file_path) {
   std::string warn;
   std::string err;
 
-  const std::string path = utils::basePath() + file_path;
+  const std::string path = utils::contentPath(file_path);
   // Looks for .mtl files next to the .obj instead of in the working directory.
   // Not that important currently since we dont handle .mtl yet.
   const std::string directory = path.substr(0, path.find_last_of("/\\") + 1);

@@ -7,6 +7,7 @@
 
 #include "strafe/app_data.h"
 #include "strafe/core/log.h"
+#include "strafe/engine.h"
 #include "strafe/game_data.h"
 
 #include "ui/views/home_view.h"
@@ -165,6 +166,8 @@ bool EditorApp::openProject(const std::filesystem::path &path) {
   project_ = {.root = root, .xmake_project = findXmakeProject(root), .name = name, .game_data = std::move(*data)};
 
   log::info("Opened project {} at {}", name, root.string());
+  // The game's assets and shaders load from its folder, as they would next to its executable.
+  Engine::setContentRoot(root);
   recent_projects_.remember(root, project_->game_data.title);
   AppData::save(RecentProjects::kName, recent_projects_);
 

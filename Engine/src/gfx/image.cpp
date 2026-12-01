@@ -5,6 +5,7 @@
 #include "strafe/gfx/vk_check.h"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 
 namespace strafe::gfx {
@@ -61,8 +62,18 @@ std::optional<Image> createImage(Device &device, const ImageDesc &desc) {
     return std::nullopt;
   }
 
+  // A view in another format needs the image to allow it, and listing both
+  // formats keeps drivers free to compress it.
+  const std::array<VkFormat, 2> view_formats{desc.format, desc.raw_format};
+  const VkImageFormatListCreateInfo format_list{
+      .sType = VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO,
+      .viewFormatCount = static_cast<uint32_t>(view_formats.size()),
+      .pViewFormats = view_formats.data()};
+  const bool raw = desc.raw_format != VK_FORMAT_UNDEFINED;
   const VkImageCreateInfo image_info{
       .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+      .pNext = raw ? &format_list : nullptr,
+      .flags = raw ? VkImageCreateFlags{VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT} : VkImageCreateFlags{0},
       .imageType = VK_IMAGE_TYPE_2D,
       .format = desc.format,
       .extent{.width = desc.extent.width, .height = desc.extent.height, .depth = 1},
@@ -79,6 +90,7 @@ std::optional<Image> createImage(Device &device, const ImageDesc &desc) {
       .usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
 
   Image image{
+      .raw_format = desc.raw_format,
       .format = desc.format,
       .aspect = aspectFromFormat(desc.format),
       .usage = desc.usage,
@@ -104,11 +116,22 @@ std::optional<Image> createImage(Device &device, const ImageDesc &desc) {
     vmaDestroyImage(device.allocator(), image.handle, image.allocation);
     return std::nullopt;
   }
+  if (raw) {
+    VkImageViewCreateInfo raw_view_info = view_info;
+    raw_view_info.format = desc.raw_format;
+    if (!VK_CHECK(vkCreateImageView(device.logicalDevice(), &raw_view_info, nullptr, &image.raw_view))) {
+      destroyImage(device, image);
+      return std::nullopt;
+    }
+  }
 
   return image;
 }
 
 void destroyImage(Device &device, const Image &image) {
+  if (image.raw_view) {
+    vkDestroyImageView(device.logicalDevice(), image.raw_view, nullptr);
+  }
   if (image.view) {
     vkDestroyImageView(device.logicalDevice(), image.view, nullptr);
   }

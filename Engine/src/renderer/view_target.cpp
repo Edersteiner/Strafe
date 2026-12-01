@@ -27,7 +27,7 @@ void deferDestroyDepth(gfx::Device &device, gfx::FrameRing &frame_ring, const gf
 } // namespace
 
 std::optional<ViewTarget> createViewTarget(gfx::Device &device, TextureTable &textures, VkExtent2D extent) {
-  const std::optional<TextureId> color = textures.createTarget(extent, kViewColorFormat);
+  const std::optional<TextureId> color = textures.createTarget(extent, kViewColorFormat, kViewRawFormat);
   if (!color) {
     return std::nullopt;
   }

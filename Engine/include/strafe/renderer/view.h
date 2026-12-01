@@ -4,6 +4,7 @@
 #include "strafe/renderer/camera.h"
 
 #include <cstdint>
+#include <optional>
 
 namespace strafe::renderer {
 
@@ -30,6 +31,14 @@ struct ScreenRegion {
   static constexpr ScreenRegion bottom() { return {.y = 0.5f, .height = 0.5f}; }
 };
 
+// A view's size in pixels.
+struct ViewSize {
+  uint32_t width = 0;
+  uint32_t height = 0;
+
+  bool operator==(const ViewSize &) const = default;
+};
+
 // One camera rendered into a region of the window. Every view sees every draw
 // in the frame.
 struct ViewDesc {
@@ -40,6 +49,7 @@ struct ViewDesc {
   // Renders at this fraction of the region's pixel size. The composite scales
   // the result to fill the region.
   float resolution_scale = 1.0f;
+  std::optional<ViewSize> offscreen;
 };
 
 } // namespace strafe::renderer

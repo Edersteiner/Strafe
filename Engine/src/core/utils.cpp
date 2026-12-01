@@ -30,6 +30,26 @@ size_t editDistance(std::string_view a, std::string_view b) {
 
 std::string basePath() { return SDL_GetBasePath(); }
 
+namespace {
+
+std::string &contentRootSlot() {
+  static std::string root = basePath();
+  return root;
+}
+
+} // namespace
+
+const std::string &contentRoot() { return contentRootSlot(); }
+
+void setContentRoot(std::string root) {
+  if (!root.empty() && root.back() != '/' && root.back() != '\\') {
+    root += '/';
+  }
+  contentRootSlot() = std::move(root);
+}
+
+std::string contentPath(std::string_view relative_path) { return contentRoot() + std::string(relative_path); }
+
 std::vector<std::string_view> split(std::string_view s, char delim) {
   std::vector<std::string_view> out;
   size_t start = 0;

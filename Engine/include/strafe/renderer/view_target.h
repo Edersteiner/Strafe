@@ -17,6 +17,7 @@ namespace strafe::renderer {
 class TextureTable;
 
 inline constexpr VkFormat kViewColorFormat = VK_FORMAT_R8G8B8A8_SRGB;
+inline constexpr VkFormat kViewRawFormat = VK_FORMAT_R8G8B8A8_UNORM;
 inline constexpr VkFormat kViewDepthFormat = VK_FORMAT_D32_SFLOAT;
 
 // The images one view renders the scene into. The color image is a texture,

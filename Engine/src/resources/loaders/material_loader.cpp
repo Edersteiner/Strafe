@@ -66,7 +66,7 @@ loadMaterial(ResourceManager &resources, renderer::Renderer &renderer, const std
     log::error("{}: a material is a {} file", path, kMaterialExtension);
     return std::nullopt;
   }
-  const std::optional<std::string> text = json::detail::readText(utils::basePath() + path);
+  const std::optional<std::string> text = json::detail::readText(utils::contentPath(path));
   if (!text) {
     return std::nullopt;
   }

@@ -341,6 +341,11 @@ void Engine::showPerfOverlay(bool shown) { application().perfOverlay().shown = s
 float Engine::time() { return application().time(); }
 void Engine::quit() { application().quit(); }
 
+void Engine::setContentRoot(const std::filesystem::path &folder) {
+  utils::setContentRoot(folder.string());
+  application().renderer().addShaderDirectory((folder / "shaders").string());
+}
+
 int run(int argc, char **argv, App &app, const AppConfig &config) {
   const std::vector<std::string_view> arguments(argv + 1, argv + argc);
   if (!arguments.empty() && arguments[0] == "--dump-reflection") {

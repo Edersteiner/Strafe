@@ -81,7 +81,7 @@ bool loadMap(const std::string &path, const ecs::ComponentRegistry &components, 
     log::error("{}: a map is a {} file", path, kMapExtension);
     return false;
   }
-  const std::optional<std::string> text = json::detail::readText(utils::basePath() + path);
+  const std::optional<std::string> text = json::detail::readText(utils::contentPath(path));
   if (!text) {
     return false;
   }

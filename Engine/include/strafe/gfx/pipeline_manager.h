@@ -10,6 +10,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace strafe::gfx {
@@ -69,6 +70,8 @@ public:
   // Compiles <name>.slang from the first shader directory that has it, and
   // builds its pipeline.
   std::optional<ShaderId> load(std::string_view name);
+  // Searched first from now on. Shaders already loaded keep their files.
+  void addShaderDirectory(std::string directory) { compiler_.addSearchPath(std::move(directory)); }
 
   // Binds the pipeline and applies its dynamic state.
   void bind(CommandList &cmd, ShaderId id) const;

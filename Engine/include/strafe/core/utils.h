@@ -10,6 +10,14 @@ namespace strafe::utils {
 
 std::string basePath();
 
+// Where the game's own files are, like assets/ and shaders/: basePath(),
+// unless an app such as the editor moves it with Engine::setContentRoot. Ends
+// with a separator.
+const std::string &contentRoot();
+void setContentRoot(std::string root);
+// A path relative to the content root, like "assets/models/crate.obj".
+std::string contentPath(std::string_view relative_path);
+
 std::vector<std::string_view> split(std::string_view s, char delim = ' ');
 
 // ASCII only.

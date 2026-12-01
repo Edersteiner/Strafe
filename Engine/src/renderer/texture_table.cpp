@@ -35,7 +35,8 @@ void TextureTable::shutdown() {
   }
   for (const Texture &texture : textures_) {
     if (texture.image.handle) {
-      frame_ring_->deferDestroy([gfx_device = device_, image = texture.image] { gfx::destroyImage(*gfx_device, image); });
+      frame_ring_->deferDestroy(
+          [gfx_device = device_, image = texture.image] { gfx::destroyImage(*gfx_device, image); });
     }
   }
   textures_.clear();
@@ -66,13 +67,14 @@ std::optional<TextureId> TextureTable::create(const TextureData &data, ColorSpac
   return add(*image, false);
 }
 
-std::optional<TextureId> TextureTable::createTarget(VkExtent2D extent, VkFormat format) {
+std::optional<TextureId> TextureTable::createTarget(VkExtent2D extent, VkFormat format, VkFormat raw_format) {
   const std::optional<gfx::Image> image = gfx::createImage(
       *device_,
       {.extent = extent,
        .format = format,
        .usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
-       .dedicated = true});
+       .dedicated = true,
+       .raw_format = raw_format});
   if (!image) {
     log::error("Failed to create a {}x{} render target", extent.width, extent.height);
     return std::nullopt;
@@ -89,7 +91,11 @@ bool TextureTable::resizeTarget(TextureId id, VkExtent2D extent) {
 
   const std::optional<gfx::Image> image = gfx::createImage(
       *device_,
-      {.extent = extent, .format = texture.image.format, .usage = texture.image.usage, .dedicated = true});
+      {.extent = extent,
+       .format = texture.image.format,
+       .usage = texture.image.usage,
+       .dedicated = true,
+       .raw_format = texture.image.raw_format});
   if (!image) {
     log::error("Failed to resize a render target to {}x{}", extent.width, extent.height);
     return false;
