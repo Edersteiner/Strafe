@@ -94,4 +94,8 @@ void applyTheme(float dpi_scale = 1.0f);
 // the current size.
 ImFont *boldFont();
 
+// A monospace face
+ImFont *monoFont();
+inline constexpr float kMonoFontSize = 14.0f;
+
 } // namespace strafe::ui

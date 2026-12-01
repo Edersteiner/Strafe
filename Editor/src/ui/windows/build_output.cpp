@@ -47,6 +47,7 @@ void BuildOutput::draw(GameRunner &runner) {
     }
     if (ImGui::BeginChild("lines", {0.0f, 0.0f}, ImGuiChildFlags_Borders, ImGuiWindowFlags_HorizontalScrollbar)) {
       const std::deque<OutputLine> &lines = runner.output();
+      ImGui::PushFont(ui::monoFont(), ui::kMonoFontSize);
       ImGuiListClipper clipper;
       clipper.Begin(static_cast<int>(lines.size()));
       while (clipper.Step()) {
@@ -57,6 +58,7 @@ void BuildOutput::draw(GameRunner &runner) {
           ImGui::PopStyleColor();
         }
       }
+      ImGui::PopFont();
       // Follows new lines while the view is at the bottom. The scroll range is
       // last frame's, so new lines this frame still count as at the bottom.
       if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY()) {

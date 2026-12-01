@@ -151,8 +151,15 @@ constexpr std::string_view kRegularFont = "engine/fonts/Cantarell-Regular.otf";
 constexpr std::string_view kBoldFont = "engine/fonts/Cantarell-Bold.otf";
 // Merged into both, so strafe/ui/icons.h works in regular and bold text.
 constexpr std::string_view kIconFont = "engine/fonts/Phosphor-Fill.ttf";
+// For program output, whose columns only line up in a monospace font.
+constexpr std::string_view kMonoFont = "engine/fonts/MesloLGS-Regular.ttf";
 
 ImFont *&boldSlot() {
+  static ImFont *font = nullptr;
+  return font;
+}
+
+ImFont *&monoSlot() {
   static ImFont *font = nullptr;
   return font;
 }
@@ -197,11 +204,16 @@ void loadFonts() {
     mergeIcons();
   }
   boldSlot() = bold != nullptr ? bold : regular;
+  // Centred in its line as it is, unlike Cantarell, so it needs no offset.
+  ImFont *mono = addFont(kMonoFont, ImFontConfig{});
+  monoSlot() = mono != nullptr ? mono : regular;
 }
 
 } // namespace
 
 ImFont *boldFont() { return boldSlot(); }
+
+ImFont *monoFont() { return monoSlot(); }
 
 void applyTheme(float dpi_scale) {
   ImGuiStyle &style = ImGui::GetStyle();
