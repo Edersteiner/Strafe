@@ -1,8 +1,10 @@
 #pragma once
 
+#include "core/game_runner.h"
 #include "core/project.h"
 
 #include "ui/view.h"
+#include "ui/windows/build_output.h"
 #include "ui/windows/editor_log.h"
 #include "ui/windows/game_data_explorer.h"
 
@@ -23,6 +25,9 @@ public:
   bool openProject(const std::filesystem::path &path);
   // Asks for a game folder with the system's dialog, then opens it.
   void chooseProject();
+  // Reads the open game's .gamedata again, after a build wrote it. Keeps the
+  // old data when the new file can't be read.
+  bool reloadGameData();
 
   void openView(std::unique_ptr<View> view);
   // Closes the view with this key, if one is open, at the start of the next frame.
@@ -32,10 +37,14 @@ public:
 
   GameDataExplorer &gameDataExplorer() { return game_data_explorer_; }
   EditorLog &editorLog() { return editor_log_; }
+  BuildOutput &buildOutput() { return build_output_; }
+  GameRunner &runner() { return runner_; }
 
 private:
   EditorLog editor_log_;
   GameDataExplorer game_data_explorer_;
+  BuildOutput build_output_;
+  GameRunner runner_;
 
   std::optional<Project> project_;
 

@@ -41,7 +41,19 @@ bool EditorApp::onInit() {
   return true;
 }
 
-void EditorApp::onUpdate(float /*delta_seconds*/) { runPostedTasks(); }
+void EditorApp::onUpdate(float /*delta_seconds*/) {
+  runPostedTasks();
+  const std::optional<GameRunner::Event> event = runner_.update();
+  if (event == GameRunner::Event::BuildSucceeded) {
+    // Before running, since the reloaded data names the executable.
+    reloadGameData();
+    if (runner_.runsAfterBuild() && project_) {
+      runner_.run(project_->game_data.executable);
+    }
+  } else if (event == GameRunner::Event::BuildFailed) {
+    build_output_.open = true;
+  }
+}
 
 void EditorApp::onRender() {
   // Before anything draws, so no view is used after it's gone, and a view
@@ -121,6 +133,7 @@ void EditorApp::onRender() {
   // Extra tools
   game_data_explorer_.draw(project_);
   editor_log_.draw();
+  build_output_.draw(runner_);
 }
 
 bool EditorApp::openProject(const std::filesystem::path &path) {
@@ -147,7 +160,7 @@ bool EditorApp::openProject(const std::filesystem::path &path) {
   if (!data) {
     return false;
   }
-  project_ = {.root = root, .name = name, .game_data = std::move(*data)};
+  project_ = {.root = root, .xmake_project = findXmakeProject(root), .name = name, .game_data = std::move(*data)};
 
   log::info("Opened project {} at {}", name, root.string());
 
@@ -155,6 +168,20 @@ bool EditorApp::openProject(const std::filesystem::path &path) {
   closeView(StartView::kKey);
   openView(std::make_unique<HomeView>(*this));
 
+  return true;
+}
+
+bool EditorApp::reloadGameData() {
+  if (!project_) {
+    return false;
+  }
+  const std::filesystem::path game_data = project_->root / ".strafe" / (project_->name + ".gamedata");
+  std::optional<gamedata::GameData> data = gamedata::load(game_data.string());
+  if (!data) {
+    return false;
+  }
+  project_->game_data = std::move(*data);
+  log::info("Reloaded the game data of {}", project_->name);
   return true;
 }
 

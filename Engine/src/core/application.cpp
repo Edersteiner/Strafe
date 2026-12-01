@@ -4,6 +4,7 @@
 #include "strafe/console.h"
 #include "strafe/core/json.h"
 #include "strafe/core/log.h"
+#include "strafe/core/utils.h"
 #include "strafe/gfx/vk_check.h"
 #include "strafe/input.h"
 #include "strafe/renderer.h"
@@ -112,7 +113,7 @@ bool Application::registerGenerated() {
   return true;
 }
 
-bool Application::dumpReflection(const std::string &path, const AppConfig &config) {
+bool Application::dumpReflection(const std::string &path, const AppConfig &config, std::string_view executable) {
   if (!registerGenerated()) {
     return false;
   }
@@ -122,7 +123,11 @@ bool Application::dumpReflection(const std::string &path, const AppConfig &confi
     log::error("{}: can't create the folder: {}", folder.string(), error.message());
     return false;
   }
-  return json::saveFile(path, describeGame(config.title, types_, components_, systems_));
+  // argv[0] can be relative to wherever the game was started from, but the
+  // executable is always in the base path.
+  const std::string executable_path =
+      (std::filesystem::path(utils::basePath()) / std::filesystem::path(executable).filename()).string();
+  return json::saveFile(path, describeGame(config.title, executable_path, types_, components_, systems_));
 }
 
 void Application::bindFacades() {
@@ -324,7 +329,7 @@ int run(int argc, char **argv, App &app, const AppConfig &config) {
       return 1;
     }
     Application application(app);
-    return application.dumpReflection(std::string(arguments[1]), config) ? 0 : 1;
+    return application.dumpReflection(std::string(arguments[1]), config, argv[0]) ? 0 : 1;
   }
   for (const std::string_view argument : arguments) {
     log::warn("Ignoring the unknown argument '{}'", argument);

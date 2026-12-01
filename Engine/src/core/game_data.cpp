@@ -66,9 +66,9 @@ std::optional<json::Value> defaultValue(const ecs::ComponentDesc &component, ecs
 } // namespace
 
 gamedata::GameData describeGame(
-    std::string_view title, const reflect::TypeRegistry &types, const ecs::ComponentRegistry &components,
-    const ecs::Schedule &systems) {
-  gamedata::GameData data{.title = std::string(title)};
+    std::string_view title, std::string_view executable, const reflect::TypeRegistry &types,
+    const ecs::ComponentRegistry &components, const ecs::Schedule &systems) {
+  gamedata::GameData data{.title = std::string(title), .executable = std::string(executable)};
   for (const reflect::TypeDesc &type : types.types()) {
     data.types.push_back(describeType(types, type));
   }

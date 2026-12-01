@@ -87,6 +87,8 @@ inline constexpr int64_t kFormatVersion = 1;
 struct [[reflect, file("gamedata")]] GameData {
   int64_t format_version = kFormatVersion;
   std::string title;
+  // The game's own executable, which wrote this file, so tools can run it.
+  std::string executable;
   std::vector<Type> types;
   std::vector<Component> components;
   std::vector<BuiltinEntity> builtin_entities;

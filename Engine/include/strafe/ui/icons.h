@@ -44,6 +44,16 @@ inline constexpr const char *kWarning = "\xEE\x93\xA0";
 inline constexpr const char *kInfo = "\xEE\x8B\x8E";
 // Between the parts of a path, and a closed section. Phosphor "caret-right", U+E13A.
 inline constexpr const char *kCaretRight = "\xEE\x84\xBA";
+// Build and run. Phosphor "play", U+E3D0.
+inline constexpr const char *kPlay = "\xEE\x8F\x90";
+// Stop what's running. Phosphor "stop", U+E46C.
+inline constexpr const char *kStop = "\xEE\x91\xAC";
+// Build. Phosphor "hammer", U+E80E.
+inline constexpr const char *kHammer = "\xEE\xA0\x8E";
+// Something in progress, like a build. Phosphor "circle-notch", U+EB44.
+inline constexpr const char *kBusy = "\xEE\xAD\x84";
+// Output of a program, like a build's. Phosphor "terminal-window", U+EAE8.
+inline constexpr const char *kTerminal = "\xEE\xAB\xA8";
 // Settings. Phosphor "gear", U+E270.
 inline constexpr const char *kGear = "\xEE\x89\xB0";
 // The home view. Phosphor "house", U+E2C2.

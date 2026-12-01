@@ -36,7 +36,8 @@ public:
   void run();
   void shutdown();
   // Registers the generated code and writes it out, without a window or GPU.
-  bool dumpReflection(const std::string &path, const AppConfig &config);
+  // executable is the running program's, as main's argv[0] names it.
+  bool dumpReflection(const std::string &path, const AppConfig &config, std::string_view executable);
 
   SDL_Window &window() { return *window_; }
   bool multiWindow() const { return multi_window_; }
