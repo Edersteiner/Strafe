@@ -41,6 +41,8 @@ void PerfOverlay::draw() const {
   ImGui::SetNextWindowPos(
       ImVec2(viewport.WorkPos.x + viewport.WorkSize.x - kMargin, viewport.WorkPos.y + kMargin), ImGuiCond_Always,
       ImVec2(1.0f, 0.0f));
+  // An overlay on the game, so never a window of its own with multi_window.
+  ImGui::SetNextWindowViewport(viewport.ID);
   ImGui::SetNextWindowBgAlpha(0.6f);
   constexpr ImGuiWindowFlags kFlags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
       ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav |

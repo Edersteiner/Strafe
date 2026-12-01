@@ -60,6 +60,9 @@ void ConsoleManager::draw() {
   const float eased = 1.0f - (1.0f - slide_) * (1.0f - slide_);
   ImGui::SetNextWindowPos({viewport->Pos.x, viewport->Pos.y - std::floor(height * (1.0f - eased))});
   ImGui::SetNextWindowSize({viewport->Size.x, height});
+  // It slides in from above the main window. Pinned to it, the part still above
+  // is clipped, rather than becoming a window of its own with multi_window.
+  ImGui::SetNextWindowViewport(viewport->ID);
   ImGui::SetNextWindowBgAlpha(0.94f);
   if (focus_input_) {
     ImGui::SetNextWindowFocus();
@@ -306,6 +309,8 @@ void ConsoleManager::drawDropdown() {
 
   ImGui::SetNextWindowPos(position);
   ImGui::SetNextWindowSize(size);
+  // Part of the console, so it stays in the main window like it.
+  ImGui::SetNextWindowViewport(viewport->ID);
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, padding);
   ImGui::PushStyleVar(ImGuiStyleVar_WindowMinSize, {1.0f, 1.0f});
   ImGui::PushStyleColor(ImGuiCol_WindowBg, ImGui::GetStyleColorVec4(ImGuiCol_PopupBg));
