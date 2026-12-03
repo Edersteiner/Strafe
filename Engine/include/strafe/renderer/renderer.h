@@ -53,6 +53,10 @@ public:
     return meshes_.create(vertices, indices);
   }
   MeshId primitive(Primitive primitive) { return meshes_.primitive(primitive); }
+  // Nothing for an invalid mesh.
+  std::optional<MeshBounds> meshBounds(MeshId mesh) const {
+    return meshes_.valid(mesh) ? std::optional(meshes_.get(mesh).bounds) : std::nullopt;
+  }
 
   // Uploads the texture once with a full mip chain. The returned id stays
   // valid until shutdown.

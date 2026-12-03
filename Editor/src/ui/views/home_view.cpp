@@ -3,6 +3,8 @@
 #include "editor_app.h"
 
 #include "core/folders.h"
+#include "core/main_thread.h"
+#include "ui/views/entity_view.h"
 
 #include "strafe/core/utils.h"
 #include "strafe/ui/icons.h"
@@ -18,6 +20,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -187,6 +190,11 @@ void HomeView::drawBrowser(const Project &project) {
       }
       if (tile.double_clicked && entry.is_folder) {
         open_folder = entry.path;
+      } else if (tile.double_clicked && entry.path.extension() == ".entity") {
+        // Next frame, since opening a view changes the views being drawn now.
+        std::string path = entry.path.lexically_relative(project.root).generic_string();
+        postToMainThread(
+            [&app = app_, path = std::move(path)] { app.openView(std::make_unique<EntityView>(app, path)); });
       }
     }
     if (shown == 0) {

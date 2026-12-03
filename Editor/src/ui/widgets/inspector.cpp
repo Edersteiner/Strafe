@@ -1,0 +1,767 @@
+#include "ui/widgets/inspector.h"
+
+#include "strafe/core/json.h"
+#include "strafe/core/json_value.h"
+#include "strafe/core/math.h"
+#include "strafe/core/type_registry.h"
+#include "strafe/core/utils.h"
+#include "strafe/game_data.h"
+#include "strafe/resources/handle.h"
+#include "strafe/resources/resource_manager.h"
+#include "strafe/ui/icons.h"
+#include "strafe/ui/theme.h"
+#include "strafe/ui/widgets/buttons.h"
+#include "strafe/ui/widgets/text.h"
+
+#include <imgui.h>
+#include <imgui_internal.h>
+#include <imgui_stdlib.h>
+
+#include <algorithm>
+#include <array>
+#include <cfloat>
+#include <charconv>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <limits>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <utility>
+#include <variant>
+#include <vector>
+
+namespace strafe::editor {
+
+namespace {
+
+using json::Value;
+using reflect::TypeKind;
+
+constexpr ImGuiSliderFlags kDragFlags = ImGuiSliderFlags_None;
+constexpr const char *kFloatFormat = "%g";
+constexpr float kFloatSpeed = 0.01f;
+
+struct Context {
+  const gamedata::GameData &game_data;
+};
+
+const gamedata::Type *findType(const Context &context, std::string_view name) {
+  const auto found = std::ranges::find(context.game_data.types, name, &gamedata::Type::name);
+  return found == context.game_data.types.end() ? nullptr : &*found;
+}
+
+bool isGroup(const gamedata::Type *type) {
+  return type != nullptr &&
+      (type->kind == TypeKind::Record || type->kind == TypeKind::Vector || type->kind == TypeKind::Array);
+}
+
+double numberOf(const Value &value) {
+  if (const auto *number = std::get_if<double>(&value.data)) {
+    return *number;
+  }
+  if (const auto *integer = std::get_if<int64_t>(&value.data)) {
+    return static_cast<double>(*integer);
+  }
+  return 0.0;
+}
+
+// The double nearest the float's shortest decimal form, so 0.1f is written as
+// 0.1 rather than as every digit of the float.
+Value floatValue(float number) {
+  std::array<char, 32> text{};
+  const std::to_chars_result written = std::to_chars(text.data(), text.data() + text.size(), number);
+  double result = 0.0;
+  if (std::from_chars(text.data(), written.ptr, result).ec != std::errc{}) {
+    result = number;
+  }
+  return {result};
+}
+
+Value floatsValue(std::span<const float> numbers) {
+  Value::Array elements;
+  for (const float number : numbers) {
+    elements.push_back(floatValue(number));
+  }
+  return {std::move(elements)};
+}
+
+// Missing or non-numeric elements read as fallback.
+template <size_t N> std::array<float, N> floatsOf(const Value &value, std::array<float, N> fallback = {}) {
+  if (const auto *elements = std::get_if<Value::Array>(&value.data)) {
+    for (size_t i = 0; i < N && i < elements->size(); ++i) {
+      fallback[i] = static_cast<float>(numberOf((*elements)[i]));
+    }
+  }
+  return fallback;
+}
+
+void rawJson(const Value &value) {
+  ImGui::PushFont(ui::monoFont(), ui::kMonoFontSize);
+  ImGui::TextUnformatted(json::toString(value).value_or("?").c_str());
+  ImGui::PopFont();
+}
+
+// Marks edits made by the last item: every change, and the end of a drag or
+// of typing.
+InspectResult lastItem(bool changed) { return {.changed = changed, .finished = ImGui::IsItemDeactivatedAfterEdit()}; }
+
+// An edit that ends as it happens, like a click.
+InspectResult instant(bool changed) { return {.changed = changed, .finished = changed}; }
+
+// The name side of a row.
+struct Label {
+  std::string_view text;
+  std::string_view help;
+  // A field that shows its base, which isn't set in the value.
+  bool inherited = false;
+  // A field that isn't in its type.
+  bool unknown = false;
+  // An icon button at the end of the label, like reset or remove.
+  const char *button = nullptr;
+  std::string_view button_tooltip;
+};
+
+// Room at the end of every editor for a row's button, kept even on rows
+// without one so the editors all end at the same edge.
+float buttonRoom() { return ui::iconButtonWidth(ui::icon::kReset) + ImGui::GetStyle().ItemSpacing.x; }
+
+// Starts a row with its label and button, and moves to the editor's cell. A
+// group is a tree node, open when it returns true, which the caller pops with
+// TreePop.
+bool beginRow(const Label &label, bool group, bool *button_clicked) {
+  ImGui::TableNextRow();
+  ImGui::TableSetColumnIndex(0);
+  ImGui::AlignTextToFramePadding();
+  ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_SpanAvailWidth;
+  flags |= group ? ImGuiTreeNodeFlags_DefaultOpen : ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
+  const bool colored = label.inherited || label.unknown;
+  if (colored) {
+    ImGui::PushStyleColor(ImGuiCol_Text, ui::color(label.unknown ? ui::Color::Error : ui::Color::TextMuted));
+  }
+  const std::string text(label.text);
+  const float room = ImGui::GetContentRegionAvail().x;
+  const bool open = ImGui::TreeNodeEx("##row", flags, "%s", text.c_str());
+  if (colored) {
+    ImGui::PopStyleColor();
+  }
+  // A clipped name shows in full here.
+  const bool clipped = ImGui::CalcTextSize(text.c_str()).x + ImGui::GetTreeNodeToLabelSpacing() > room;
+  if (clipped || !label.help.empty()) {
+    const std::string_view separator = clipped && !label.help.empty() ? "\n" : "";
+    ImGui::SetItemTooltip(
+        "%s%.*s%.*s", clipped ? text.c_str() : "", static_cast<int>(separator.size()), separator.data(),
+        static_cast<int>(label.help.size()), label.help.data());
+  }
+
+  ImGui::TableSetColumnIndex(1);
+  if (label.button != nullptr) {
+    const ImVec2 cell = ImGui::GetCursorPos();
+    const float width = ui::iconButtonWidth(label.button);
+    ImGui::SetCursorPosX(cell.x + std::max(0.0f, ImGui::GetContentRegionAvail().x - width));
+    *button_clicked = ui::iconButton("button", label.button, label.button_tooltip);
+    ImGui::SetCursorPos(cell);
+  }
+  ImGui::SetNextItemWidth(-buttonRoom());
+  return group && open;
+}
+
+struct IntegerRange {
+  std::string_view name;
+  int64_t min;
+  int64_t max;
+};
+
+template <typename T> constexpr IntegerRange rangeOf(std::string_view name) {
+  // Values are int64 in a json::Value, which caps uint64.
+  const auto max = static_cast<uint64_t>(std::numeric_limits<T>::max());
+  return {
+      .name = name,
+      .min = static_cast<int64_t>(std::numeric_limits<T>::min()),
+      .max = static_cast<int64_t>(std::min<uint64_t>(max, std::numeric_limits<int64_t>::max()))};
+}
+
+constexpr std::array kIntegers{
+    rangeOf<int8_t>("int8"),   rangeOf<uint8_t>("uint8"),   rangeOf<int16_t>("int16"), rangeOf<uint16_t>("uint16"),
+    rangeOf<int32_t>("int32"), rangeOf<uint32_t>("uint32"), rangeOf<int64_t>("int64"), rangeOf<uint64_t>("uint64"),
+};
+
+// Pitch, yaw and roll in degrees.
+InspectResult editRotation(Value &value) {
+  ImGuiStorage &storage = *ImGui::GetStateStorage();
+  const ImGuiID editing = ImGui::GetID("##editing");
+  const std::array<ImGuiID, 3> angle_ids{ImGui::GetID("##pitch"), ImGui::GetID("##yaw"), ImGui::GetID("##roll")};
+  std::array<float, 3> angles{};
+  if (storage.GetBool(editing)) {
+    for (size_t i = 0; i < angles.size(); ++i) {
+      angles[i] = storage.GetFloat(angle_ids[i]);
+    }
+  } else {
+    const std::array<float, 4> q = floatsOf<4>(value, {0.0f, 0.0f, 0.0f, 1.0f});
+    const Vec3 euler = toEuler(Quat(q[0], q[1], q[2], q[3]));
+    angles = {degrees(euler.x), degrees(euler.y), degrees(euler.z)};
+    // Rounding error that would show as -0.0.
+    for (float &angle : angles) {
+      if (std::abs(angle) < 1e-3f) {
+        angle = 0.0f;
+      }
+    }
+  }
+  const bool changed = ImGui::DragFloat3("##rotation", angles.data(), 0.5f, 0.0f, 0.0f, "%.1f°", kDragFlags);
+  ImGui::SetItemTooltip("Pitch, yaw and roll, in degrees");
+  const InspectResult result = lastItem(changed);
+  storage.SetBool(editing, ImGui::IsItemActive());
+  for (size_t i = 0; i < angles.size(); ++i) {
+    storage.SetFloat(angle_ids[i], angles[i]);
+  }
+  if (changed) {
+    const Quat q = Quat::fromEuler({radians(angles[0]), radians(angles[1]), radians(angles[2])});
+    value = floatsValue(std::array{q.x, q.y, q.z, q.w});
+  }
+  return result;
+}
+
+InspectResult editBuiltin(std::string_view name, Value &value) {
+  if (name == "bool") {
+    bool checked = std::get_if<bool>(&value.data) != nullptr && std::get<bool>(value.data);
+    const bool changed = ImGui::Checkbox("##value", &checked);
+    if (changed) {
+      value = {checked};
+    }
+    return instant(changed);
+  }
+  if (const auto range = std::ranges::find(kIntegers, name, &IntegerRange::name); range != kIntegers.end()) {
+    auto number = static_cast<int64_t>(numberOf(value));
+    const bool changed =
+        ImGui::DragScalar("##value", ImGuiDataType_S64, &number, 0.2f, &range->min, &range->max, nullptr, kDragFlags);
+    if (changed) {
+      value = {std::clamp(number, range->min, range->max)};
+    }
+    return lastItem(changed);
+  }
+  if (name == "float") {
+    auto number = static_cast<float>(numberOf(value));
+    const bool changed = ImGui::DragFloat("##value", &number, kFloatSpeed, 0.0f, 0.0f, kFloatFormat, kDragFlags);
+    if (changed) {
+      value = floatValue(number);
+    }
+    return lastItem(changed);
+  }
+  if (name == "double") {
+    double number = numberOf(value);
+    const bool changed =
+        ImGui::DragScalar("##value", ImGuiDataType_Double, &number, kFloatSpeed, nullptr, nullptr, "%g", kDragFlags);
+    if (changed) {
+      value = {number};
+    }
+    return lastItem(changed);
+  }
+  if (name == "std::string") {
+    std::string text = std::get_if<std::string>(&value.data) != nullptr ? std::get<std::string>(value.data) : "";
+    const bool changed = ImGui::InputText("##value", &text);
+    if (changed) {
+      value = {std::move(text)};
+    }
+    return lastItem(changed);
+  }
+  const auto vector = [&]<size_t N>(std::array<float, N> numbers) {
+    const bool changed = ImGui::DragScalarN(
+        "##value", ImGuiDataType_Float, numbers.data(), static_cast<int>(N), kFloatSpeed, nullptr, nullptr,
+        kFloatFormat, kDragFlags);
+    if (changed) {
+      value = floatsValue(numbers);
+    }
+    return lastItem(changed);
+  };
+  if (name == "strafe::Vec2") {
+    return vector(floatsOf<2>(value));
+  }
+  if (name == "strafe::Vec3") {
+    return vector(floatsOf<3>(value));
+  }
+  if (name == "strafe::Vec4") {
+    return vector(floatsOf<4>(value));
+  }
+  if (name == "strafe::Quat") {
+    return editRotation(value);
+  }
+  // Mat4 and json::Value have no editor of their own yet.
+  rawJson(value);
+  return {};
+}
+
+InspectResult editEnum(const gamedata::Type &type, Value &value) {
+  const auto *current = std::get_if<std::string>(&value.data);
+  const std::string preview = current != nullptr ? *current : "";
+  InspectResult result;
+  if (ImGui::BeginCombo("##value", preview.c_str())) {
+    for (const gamedata::Enumerator &enumerator : type.enumerators) {
+      const bool selected = enumerator.name == preview;
+      if (ImGui::Selectable(enumerator.name.c_str(), selected)) {
+        value = {enumerator.name};
+        result = instant(true);
+      }
+      if (!enumerator.help.empty()) {
+        ImGui::SetItemTooltip("%s", enumerator.help.c_str());
+      }
+      if (selected) {
+        ImGui::SetItemDefaultFocus();
+      }
+    }
+    ImGui::EndCombo();
+  }
+  return result;
+}
+
+struct ResourcePaths {
+  std::span<const std::string_view> extensions;
+  std::span<const std::string_view> builtins;
+};
+
+template <typename Resource> ResourcePaths pathsOf() {
+  return {resources::Traits<Resource>::kExtensions, resources::Traits<Resource>::kBuiltins};
+}
+
+std::optional<ResourcePaths> resourcePaths(std::string_view kind) {
+  if (kind == resources::Traits<resources::Mesh>::kName) {
+    return pathsOf<resources::Mesh>();
+  }
+  if (kind == resources::Traits<resources::Texture>::kName) {
+    return pathsOf<resources::Texture>();
+  }
+  if (kind == resources::Traits<resources::Material>::kName) {
+    return pathsOf<resources::Material>();
+  }
+  return std::nullopt;
+}
+
+// Files under the content root with one of the extensions, as paths relative
+// to it. Hidden folders and build/ are left out, since games don't load from
+// them.
+std::vector<std::string> findFiles(std::span<const std::string_view> extensions) {
+  std::vector<std::string> found;
+  const std::filesystem::path root = utils::contentRoot();
+  std::error_code error;
+  auto entry = std::filesystem::recursive_directory_iterator(
+      root, std::filesystem::directory_options::skip_permission_denied, error);
+  for (; !error && entry != std::filesystem::recursive_directory_iterator(); entry.increment(error)) {
+    const std::string name = entry->path().filename().string();
+    std::error_code type_error;
+    if (entry->is_directory(type_error)) {
+      if (name.starts_with('.') || name == "build") {
+        entry.disable_recursion_pending();
+      }
+      continue;
+    }
+    const std::string extension = utils::toLower(entry->path().extension().string());
+    if (std::ranges::find(extensions, extension) != extensions.end()) {
+      found.push_back(entry->path().lexically_relative(root).generic_string());
+    }
+  }
+  std::ranges::sort(found);
+  return found;
+}
+
+// A path to choose from the files of its kind. A texture can also be an object
+// with a "path", which keeps its other members.
+InspectResult editHandle(const gamedata::Type &type, Value &value) {
+  Value *path_value = &value;
+  if (std::holds_alternative<Value::Object>(value.data)) {
+    path_value = value.find("path");
+  }
+  const auto *path = path_value != nullptr ? std::get_if<std::string>(&path_value->data) : nullptr;
+  // The file's name fits a narrow column better, and the tooltip has the path.
+  const std::string preview =
+      path != nullptr && !path->empty() ? std::filesystem::path(*path).filename().string() : "None";
+
+  // Found again whenever a picker opens, so new files show up.
+  static std::vector<std::string> files;
+  static ImGuiTextFilter filter;
+
+  InspectResult result;
+  const auto choose = [&](const std::string &chosen) {
+    if (chosen.empty()) {
+      value = {};
+    } else if (path_value != &value && path_value != nullptr) {
+      *path_value = {chosen};
+    } else {
+      value = {chosen};
+    }
+    result = instant(true);
+  };
+  if (ImGui::BeginCombo("##value", preview.c_str(), ImGuiComboFlags_HeightLarge)) {
+    const std::optional<ResourcePaths> paths = resourcePaths(type.resource);
+    if (ImGui::IsWindowAppearing()) {
+      files = paths ? findFiles(paths->extensions) : std::vector<std::string>{};
+      filter.Clear();
+      ImGui::SetKeyboardFocusHere();
+    }
+    filter.Draw("##filter", -FLT_MIN);
+    if (ImGui::Selectable("None", path == nullptr || path->empty())) {
+      choose("");
+    }
+    const auto option = [&](const std::string &option_path) {
+      if (filter.PassFilter(option_path.c_str()) &&
+          ImGui::Selectable(option_path.c_str(), path != nullptr && *path == option_path)) {
+        choose(option_path);
+      }
+    };
+    if (paths) {
+      for (const std::string_view builtin : paths->builtins) {
+        option(std::string(builtin));
+      }
+    }
+    if (!files.empty()) {
+      ImGui::Separator();
+    }
+    for (const std::string &file : files) {
+      option(file);
+    }
+    ImGui::EndCombo();
+  }
+  if (path != nullptr && !path->empty()) {
+    ImGui::SetItemTooltip("%s", path->c_str());
+  }
+  return result;
+}
+
+// ---------------------------------------------------------------------------
+// Rows
+
+InspectResult valueRows(
+    const Context &context, const Label &label, std::string_view type_name, Value &value, const Value *base,
+    bool *button_clicked);
+
+// Sets a record's member, keeping members in the order of the type's fields
+// so a written file reads like the type.
+void setMember(Value &record, const gamedata::Type &type, std::string_view key, Value member) {
+  if (Value *existing = record.find(key)) {
+    *existing = std::move(member);
+    return;
+  }
+  if (!std::holds_alternative<Value::Object>(record.data)) {
+    record.data = Value::Object{};
+  }
+  const auto order = [&](std::string_view name) {
+    return std::ranges::find(type.fields, name, &gamedata::Field::name) - type.fields.begin();
+  };
+  auto &members = std::get<Value::Object>(record.data);
+  const auto position =
+      std::ranges::find_if(members, [&](const Value::Member &other) { return order(other.key) > order(key); });
+  members.insert(position, {.key = std::string(key), .value = std::move(member)});
+}
+
+void eraseMember(Value &record, std::string_view key) {
+  if (auto *members = std::get_if<Value::Object>(&record.data)) {
+    std::erase_if(*members, [&](const Value::Member &member) { return member.key == key; });
+  }
+}
+
+// One row per field. With a base, a field value leaves out shows the base's,
+// and a record field holds only the fields set inside it, like value does.
+// NOLINTNEXTLINE(misc-no-recursion): see valueRows.
+InspectResult recordRows(const Context &context, const gamedata::Type &type, Value &value, const Value *base) {
+  InspectResult result;
+  for (const gamedata::Field &field : type.fields) {
+    ImGui::PushID(field.name.c_str());
+    const Value *own = value.find(field.name);
+    const Value *inherited = base != nullptr ? base->find(field.name) : nullptr;
+    const gamedata::Type *field_type = findType(context, field.type);
+    const bool nested = base != nullptr && field_type != nullptr && field_type->kind == TypeKind::Record;
+
+    Value working;
+    if (own != nullptr) {
+      working = *own;
+    } else if (nested) {
+      working = {Value::Object{}};
+    } else if (inherited != nullptr) {
+      working = *inherited;
+    } else {
+      working = emptyValue(context.game_data, field.type);
+    }
+    const bool overridden = base != nullptr && own != nullptr;
+    const Label label{
+        .text = field.name,
+        .help = field.help,
+        .inherited = base != nullptr && own == nullptr,
+        .button = overridden ? ui::icon::kReset : nullptr,
+        .button_tooltip = "Back to the default",
+    };
+    bool reset = false;
+    const InspectResult edit = valueRows(context, label, field.type, working, nested ? inherited : nullptr, &reset);
+    if (reset) {
+      eraseMember(value, field.name);
+      result |= instant(true);
+    } else if (edit.changed) {
+      const auto *members = std::get_if<Value::Object>(&working.data);
+      if (nested && members != nullptr && members->empty()) {
+        eraseMember(value, field.name);
+      } else {
+        setMember(value, type, field.name, std::move(working));
+      }
+      result |= edit;
+    } else {
+      result |= edit;
+    }
+    ImGui::PopID();
+  }
+
+  // Members the type doesn't have, such as a field since renamed. The game
+  // fails to read them, so they can only be removed.
+  if (const auto *members = std::get_if<Value::Object>(&value.data)) {
+    std::optional<std::string> removed;
+    for (const Value::Member &member : *members) {
+      if (std::ranges::find(type.fields, member.key, &gamedata::Field::name) != type.fields.end()) {
+        continue;
+      }
+      ImGui::PushID(member.key.c_str());
+      bool remove = false;
+      const std::string help = "Not a field of " + type.name;
+      const Label label{
+          .text = member.key, .help = help, .unknown = true, .button = ui::icon::kTrash, .button_tooltip = "Remove"};
+      beginRow(label, false, &remove);
+      rawJson(member.value);
+      if (remove) {
+        removed = member.key;
+      }
+      ImGui::PopID();
+    }
+    if (removed) {
+      eraseMember(value, *removed);
+      result |= instant(true);
+    }
+  }
+  return result;
+}
+
+// The rows of a vector's or array's elements. A vector's can be removed.
+// NOLINTNEXTLINE(misc-no-recursion): see valueRows.
+InspectResult elementRows(const Context &context, const gamedata::Type &type, Value &value) {
+  if (!std::holds_alternative<Value::Array>(value.data)) {
+    value.data = Value::Array{};
+  }
+  auto &elements = std::get<Value::Array>(value.data);
+  const bool fixed = type.kind == TypeKind::Array;
+  if (fixed && elements.size() != type.count) {
+    elements.resize(type.count, emptyValue(context.game_data, type.element));
+  }
+  InspectResult result;
+  std::optional<size_t> removed;
+  for (size_t i = 0; i < elements.size(); ++i) {
+    ImGui::PushID(static_cast<int>(i));
+    const std::string text = "[" + std::to_string(i) + "]";
+    const Label label{.text = text, .button = fixed ? nullptr : ui::icon::kTrash, .button_tooltip = "Remove"};
+    bool remove = false;
+    result |= valueRows(context, label, type.element, elements[i], nullptr, &remove);
+    if (remove) {
+      removed = i;
+    }
+    ImGui::PopID();
+  }
+  if (removed) {
+    elements.erase(elements.begin() + static_cast<ptrdiff_t>(*removed));
+    result |= instant(true);
+  }
+  return result;
+}
+
+// What goes beside a group's label: a count, and for a vector a button that
+// adds an element.
+InspectResult groupSummary(const Context &context, const gamedata::Type &type, Value &value) {
+  if (type.kind == TypeKind::Record) {
+    return {};
+  }
+  const auto *elements = std::get_if<Value::Array>(&value.data);
+  const size_t count = elements != nullptr ? elements->size() : 0;
+  ui::textMuted(std::to_string(count) + (count == 1 ? " element" : " elements"));
+  if (type.kind != TypeKind::Vector) {
+    return {};
+  }
+  ImGui::SameLine();
+  if (!ui::iconButton("add", ui::icon::kPlus, "Add an element")) {
+    return {};
+  }
+  if (!std::holds_alternative<Value::Array>(value.data)) {
+    value.data = Value::Array{};
+  }
+  std::get<Value::Array>(value.data).push_back(emptyValue(context.game_data, type.element));
+  return instant(true);
+}
+
+// NOLINTNEXTLINE(misc-no-recursion): see valueRows.
+InspectResult groupContents(const Context &context, const gamedata::Type &type, Value &value, const Value *base) {
+  return type.kind == TypeKind::Record ? recordRows(context, type, value, base) : elementRows(context, type, value);
+}
+
+InspectResult editLeaf(const gamedata::Type *type, std::string_view type_name, Value &value) {
+  if (type == nullptr) {
+    rawJson(value);
+    return {};
+  }
+  switch (type->kind) {
+  case TypeKind::Builtin:
+    return editBuiltin(type_name, value);
+  case TypeKind::Enum:
+    return editEnum(*type, value);
+  case TypeKind::Handle:
+    return editHandle(*type, value);
+  case TypeKind::Record:
+  case TypeKind::Optional:
+  case TypeKind::Vector:
+  case TypeKind::Array:
+    break;
+  }
+  rawJson(value);
+  return {};
+}
+
+// The rows for one value: a single row, or a group row with a row for each
+// part. base is only for records, as in recordRows.
+// Values nest as deep as their types do, which the game's own code bounds.
+// NOLINTNEXTLINE(misc-no-recursion)
+InspectResult valueRows(
+    const Context &context, const Label &label, std::string_view type_name, Value &value, const Value *base,
+    bool *button_clicked) {
+  const gamedata::Type *type = findType(context, type_name);
+  if (isGroup(type)) {
+    const bool open = beginRow(label, true, button_clicked);
+    InspectResult result = groupSummary(context, *type, value);
+    if (open) {
+      result |= groupContents(context, *type, value, base);
+      ImGui::TreePop();
+    }
+    return result;
+  }
+  if (type != nullptr && type->kind == TypeKind::Optional) {
+    const gamedata::Type *element = findType(context, type->element);
+    const bool group = isGroup(element);
+    const bool open = beginRow(label, group, button_clicked);
+    bool set = !std::holds_alternative<std::monostate>(value.data);
+    InspectResult result;
+    if (ImGui::Checkbox("##set", &set)) {
+      value = set ? emptyValue(context.game_data, type->element) : Value{};
+      result = instant(true);
+    }
+    ImGui::SetItemTooltip("%s", set ? "Set. Untick to leave it empty" : "Empty. Tick to set it");
+    if (set && !group) {
+      ImGui::SameLine();
+      ImGui::SetNextItemWidth(-buttonRoom());
+      result |= editLeaf(element, type->element, value);
+    }
+    if (open) {
+      if (set) {
+        result |= groupContents(context, *element, value, nullptr);
+      }
+      ImGui::TreePop();
+    }
+    return result;
+  }
+  beginRow(label, false, button_clicked);
+  return editLeaf(type, type_name, value);
+}
+
+} // namespace
+
+InspectResult inspect(
+    const char *id, const gamedata::GameData &game_data, std::string_view type_name, Value &value,
+    const InspectOptions &options) {
+  const Context context{.game_data = game_data};
+  const gamedata::Type *type = findType(context, type_name);
+  const bool record = type != nullptr && type->kind == TypeKind::Record;
+  const auto *members = std::get_if<Value::Object>(&value.data);
+  if (record && type->fields.empty() && (members == nullptr || members->empty())) {
+    ui::textMuted("Nothing to set");
+    return {};
+  }
+
+  InspectResult result;
+  ImGui::PushID(id);
+  ImGui::BeginDisabled(options.read_only);
+  constexpr ImGuiTableFlags kFlags = ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_Resizable;
+  // One table id for every inspector in a window so that they share their separator width.
+  const ImGuiID table_id = ImHashStr("strafe::ui::inspect", 0, ImGui::GetCurrentWindow()->ID);
+  if (ImGui::BeginTableEx("fields", table_id, 2, kFlags)) {
+    ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 0.4f);
+    ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch, 0.6f);
+    if (record) {
+      result = recordRows(context, *type, value, options.base);
+    } else {
+      bool unused = false;
+      result = valueRows(context, Label{.text = id}, type_name, value, nullptr, &unused);
+    }
+    ImGui::EndTable();
+  }
+  ImGui::EndDisabled();
+  ImGui::PopID();
+  return result;
+}
+
+// Follows the type's own nesting, like valueRows.
+// NOLINTNEXTLINE(misc-no-recursion)
+Value emptyValue(const gamedata::GameData &game_data, std::string_view type_name) {
+  const Context context{.game_data = game_data};
+  const gamedata::Type *type = findType(context, type_name);
+  if (type == nullptr) {
+    return {};
+  }
+  switch (type->kind) {
+  case TypeKind::Builtin:
+    if (type_name == "bool") {
+      return {false};
+    }
+    if (std::ranges::find(kIntegers, type_name, &IntegerRange::name) != kIntegers.end()) {
+      return {int64_t{0}};
+    }
+    if (type_name == "float" || type_name == "double") {
+      return {0.0};
+    }
+    if (type_name == "std::string") {
+      return {std::string()};
+    }
+    if (type_name == "strafe::Vec2") {
+      return floatsValue(std::array{0.0f, 0.0f});
+    }
+    if (type_name == "strafe::Vec3") {
+      return floatsValue(std::array{0.0f, 0.0f, 0.0f});
+    }
+    if (type_name == "strafe::Vec4") {
+      return floatsValue(std::array{0.0f, 0.0f, 0.0f, 0.0f});
+    }
+    if (type_name == "strafe::Quat") {
+      return floatsValue(std::array{0.0f, 0.0f, 0.0f, 1.0f});
+    }
+    if (type_name == "strafe::Mat4") {
+      Value::Array columns;
+      for (size_t column = 0; column < 4; ++column) {
+        std::array<float, 4> numbers{};
+        numbers[column] = 1.0f;
+        columns.push_back(floatsValue(numbers));
+      }
+      return {std::move(columns)};
+    }
+    return {};
+  case TypeKind::Record: {
+    Value::Object members;
+    for (const gamedata::Field &field : type->fields) {
+      members.push_back({.key = field.name, .value = emptyValue(game_data, field.type)});
+    }
+    return {std::move(members)};
+  }
+  case TypeKind::Enum:
+    return type->enumerators.empty() ? Value{} : Value{type->enumerators.front().name};
+  case TypeKind::Array:
+    return {Value::Array(type->count, emptyValue(game_data, type->element))};
+  case TypeKind::Vector:
+    return {Value::Array{}};
+  case TypeKind::Handle:
+  case TypeKind::Optional:
+    return {};
+  }
+  return {};
+}
+
+} // namespace strafe::editor

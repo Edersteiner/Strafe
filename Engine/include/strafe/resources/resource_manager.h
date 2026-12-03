@@ -6,6 +6,7 @@
 #include "strafe/resources/handle.h"
 
 // A defaulted <=> returns std::strong_ordering, which needs this.
+#include <array>
 #include <compare> // IWYU pragma: keep
 #include <cstdint>
 #include <map>
@@ -38,20 +39,30 @@ struct TextureKey {
 };
 
 template <typename Resource> struct Traits;
+// kExtensions are the files a kind loads, and kBuiltins the paths it makes,
+// for tools that offer a choice of paths.
 template <> struct Traits<Mesh> {
   using Id = renderer::MeshId;
   using Key = std::string;
   static constexpr std::string_view kName = "mesh";
+  static constexpr std::array<std::string_view, 1> kExtensions{".obj"};
+  static constexpr std::array<std::string_view, 3> kBuiltins{"builtin:cube", "builtin:sphere", "builtin:plane"};
 };
 template <> struct Traits<Texture> {
   using Id = renderer::TextureId;
   using Key = TextureKey;
   static constexpr std::string_view kName = "texture";
+  // What stb_image reads.
+  static constexpr std::array<std::string_view, 8> kExtensions{
+      ".png", ".jpg", ".jpeg", ".tga", ".bmp", ".psd", ".gif", ".hdr"};
+  static constexpr std::array<std::string_view, 1> kBuiltins{"builtin:white"};
 };
 template <> struct Traits<Material> {
   using Id = renderer::MaterialId;
   using Key = std::string;
   static constexpr std::string_view kName = "material";
+  static constexpr std::array<std::string_view, 1> kExtensions{".material"};
+  static constexpr std::array<std::string_view, 0> kBuiltins{};
 };
 
 template <typename Resource>

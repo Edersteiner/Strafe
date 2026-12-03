@@ -17,6 +17,10 @@
 
 namespace strafe::resources {
 
+static_assert(
+    Traits<Mesh>::kBuiltins.size() == static_cast<size_t>(renderer::Primitive::Count),
+    "Every primitive has a built-in path");
+
 std::optional<renderer::MeshId> loadMesh(renderer::Renderer &renderer, const std::string &path) {
   if (path.starts_with(kBuiltinPrefix)) {
     std::vector<std::string> names;

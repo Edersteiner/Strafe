@@ -20,7 +20,7 @@ namespace strafe::resources {
 
 namespace {
 
-constexpr std::string_view kMaterialExtension = ".material";
+constexpr std::string_view kMaterialExtension = Traits<Material>::kExtensions[0];
 
 template <typename T> std::optional<renderer::MaterialParam> readValue(json::Reader in) {
   T value{};

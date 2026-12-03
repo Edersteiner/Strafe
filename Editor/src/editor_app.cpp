@@ -4,6 +4,7 @@
 #include "core/main_thread.h"
 
 #include "ui/menubar.h"
+#include "ui/widgets/view_tabs.h"
 
 #include "strafe/app_data.h"
 #include "strafe/core/log.h"
@@ -109,7 +110,7 @@ void EditorApp::onRender() {
     // A lone view fills the host without a tab bar, so it can't be closed either.
     select_key_.clear();
     show(*views_.front(), true);
-  } else if (ImGui::BeginTabBar("views", ImGuiTabBarFlags_Reorderable | ImGuiTabBarFlags_AutoSelectNewTabs)) {
+  } else if (beginViewTabs("views")) {
     for (const std::unique_ptr<View> &view : views_) {
       const std::string label = view->title() + "###" + view->key();
       ImGuiTabItemFlags flags = view->unsaved() ? ImGuiTabItemFlags_UnsavedDocument : ImGuiTabItemFlags_None;
@@ -118,16 +119,22 @@ void EditorApp::onRender() {
         select_key_.clear();
       }
       bool *close = view->closable() ? &view->open : nullptr;
-      if (ImGui::BeginTabItem(label.c_str(), close, flags)) {
+      if (beginViewTab(label.c_str(), close, flags)) {
         show(*view, true);
-        ImGui::EndTabItem();
+        endViewTab();
       } else {
         show(*view, false);
       }
+      // Its close button, which asks first when there's something to lose.
+      if (!view->open && view->unsaved()) {
+        view->open = true;
+        closing_key_ = view->key();
+      }
     }
-    ImGui::EndTabBar();
+    endViewTabs();
   }
   ImGui::End();
+  drawClosePrompt();
 
   if (active != nullptr) {
     active->drawPanels(panelClass(dockspaceId(*active)));
@@ -199,6 +206,47 @@ bool EditorApp::reloadGameData() {
 
 void EditorApp::chooseProject() {
   pickFolder([this](const std::filesystem::path &folder) { openProject(folder); });
+}
+
+void EditorApp::drawClosePrompt() {
+  // The ### keeps one id, whatever the title says.
+  constexpr const char *kPopup = "Unsaved Changes###close";
+  if (!closing_key_.empty() && !ImGui::IsPopupOpen(kPopup)) {
+    ImGui::OpenPopup(kPopup);
+  }
+  ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {0.5f, 0.5f});
+  if (!ImGui::BeginPopupModal(kPopup, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    return;
+  }
+  const auto view =
+      std::ranges::find_if(views_, [&](const std::unique_ptr<View> &other) { return other->key() == closing_key_; });
+  const auto finish = [&] {
+    closing_key_.clear();
+    ImGui::CloseCurrentPopup();
+  };
+  if (view == views_.end()) {
+    finish();
+  } else {
+    ImGui::Text("Save the changes to %s before closing it?", (*view)->title().c_str());
+    ImGui::Spacing();
+    if (ImGui::Button("Save")) {
+      // A failed save keeps the view open, so nothing is lost.
+      if ((*view)->save()) {
+        (*view)->open = false;
+      }
+      finish();
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Don't Save")) {
+      (*view)->open = false;
+      finish();
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+      finish();
+    }
+  }
+  ImGui::EndPopup();
 }
 
 void EditorApp::closeView(std::string_view key) {

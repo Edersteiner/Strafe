@@ -45,6 +45,9 @@ public:
   void forgetRecentProject(std::string_view path);
 
 private:
+  // Asks whether to save a view whose tab was closed with unsaved changes.
+  void drawClosePrompt();
+
   EditorLog editor_log_;
   GameDataExplorer game_data_explorer_;
   BuildOutput build_output_;
@@ -55,6 +58,8 @@ private:
 
   std::vector<std::unique_ptr<View>> views_;
   std::string select_key_;
+  // The view drawClosePrompt asks about, or empty.
+  std::string closing_key_;
 };
 
 } // namespace strafe::editor

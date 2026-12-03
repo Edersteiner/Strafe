@@ -4,6 +4,7 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
+#include <glm/gtx/euler_angles.hpp>
 
 namespace strafe {
 
@@ -16,8 +17,7 @@ Quat Quat::fromAxisAngle(Vec3 axis, float radians) {
 }
 
 Quat Quat::fromEuler(Vec3 radians) {
-  return fromAxisAngle({0.0f, 1.0f, 0.0f}, radians.y) * fromAxisAngle({1.0f, 0.0f, 0.0f}, radians.x) *
-      fromAxisAngle({0.0f, 0.0f, 1.0f}, radians.z);
+  return fromGlm(glm::quat_cast(glm::eulerAngleYXZ(radians.y, radians.x, radians.z)));
 }
 
 Quat operator*(Quat a, Quat b) { return fromGlm(toGlm(a) * toGlm(b)); }
@@ -25,6 +25,13 @@ Vec3 operator*(Quat q, Vec3 v) { return fromGlm(toGlm(q) * toGlm(v)); }
 
 Quat normalize(Quat q) { return fromGlm(glm::normalize(toGlm(q))); }
 Quat inverse(Quat q) { return fromGlm(glm::inverse(toGlm(q))); }
+
+Vec3 toEuler(Quat q) {
+  Vec3 radians;
+  glm::extractEulerAngleYXZ(glm::mat4_cast(glm::normalize(toGlm(q))), radians.y, radians.x, radians.z);
+  return radians;
+}
+
 Quat slerp(Quat a, Quat b, float t) { return fromGlm(glm::slerp(toGlm(a), toGlm(b), t)); }
 
 Quat lookRotation(Vec3 forward, Vec3 up) {

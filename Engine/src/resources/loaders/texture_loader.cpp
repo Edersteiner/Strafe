@@ -11,7 +11,7 @@
 namespace strafe::resources {
 
 namespace {
-constexpr std::string_view kWhiteTexture = "builtin:white";
+constexpr std::string_view kWhiteTexture = Traits<Texture>::kBuiltins[0];
 } // namespace
 
 std::optional<renderer::TextureId> loadTexture(renderer::Renderer &renderer, const TextureKey &key) {

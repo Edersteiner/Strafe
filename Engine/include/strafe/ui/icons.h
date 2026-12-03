@@ -56,6 +56,16 @@ inline constexpr const char *kBusy = "\xEE\xAD\x84";
 inline constexpr const char *kTerminal = "\xEE\xAB\xA8";
 // Settings. Phosphor "gear", U+E270.
 inline constexpr const char *kGear = "\xEE\x89\xB0";
+// Back to a default. Phosphor "arrow-counter-clockwise", U+E038.
+inline constexpr const char *kReset = "\xEE\x80\xB8";
+// Undo. Phosphor "arrow-arc-left", U+E014.
+inline constexpr const char *kUndo = "\xEE\x80\x94";
+// Redo. Phosphor "arrow-arc-right", U+E016.
+inline constexpr const char *kRedo = "\xEE\x80\x96";
+// Save. Phosphor "floppy-disk", U+E248.
+inline constexpr const char *kSave = "\xEE\x89\x88";
+// Delete. Phosphor "trash", U+E4A6.
+inline constexpr const char *kTrash = "\xEE\x92\xA6";
 // The home view. Phosphor "house", U+E2C2.
 inline constexpr const char *kHouse = "\xEE\x8B\x82";
 

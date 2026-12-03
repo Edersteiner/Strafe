@@ -22,6 +22,8 @@ public:
   virtual const std::string &key() const = 0;
   virtual std::string title() const = 0;
   virtual bool unsaved() const { return false; }
+  // Writes what's unsaved. False when it couldn't, after logging why.
+  virtual bool save() { return true; }
   // Whether its tab has a close button.
   virtual bool closable() const { return true; }
 

@@ -20,6 +20,8 @@ Renderer::createMesh(std::span<const renderer::Vertex> vertices, std::span<const
 
 renderer::MeshId Renderer::primitive(renderer::Primitive primitive) { return instance().primitive(primitive); }
 
+std::optional<renderer::MeshBounds> Renderer::meshBounds(renderer::MeshId mesh) { return instance().meshBounds(mesh); }
+
 std::optional<renderer::TextureId>
 Renderer::createTexture(const renderer::TextureData &data, renderer::ColorSpace color_space) {
   return instance().createTexture(data, color_space);

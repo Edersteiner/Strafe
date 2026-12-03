@@ -36,6 +36,8 @@ public:
   static std::optional<renderer::MeshId>
   createMesh(std::span<const renderer::Vertex> vertices, std::span<const uint32_t> indices);
   static renderer::MeshId primitive(renderer::Primitive primitive);
+  // The box around the mesh's vertices. Nothing for an invalid mesh.
+  static std::optional<renderer::MeshBounds> meshBounds(renderer::MeshId mesh);
 
   // Uploads the texture once with a full mip chain. The returned id stays
   // valid until shutdown.

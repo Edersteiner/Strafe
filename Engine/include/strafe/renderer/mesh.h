@@ -33,10 +33,20 @@ struct MeshId {
   bool valid() const { return index != UINT32_MAX; }
 };
 
+// The smallest box, along the axes, around every vertex of a mesh.
+struct MeshBounds {
+  Vec3 min;
+  Vec3 max;
+
+  Vec3 center() const { return (min + max) * 0.5f; }
+  Vec3 size() const { return max - min; }
+};
+
 struct Mesh {
   gfx::Buffer vertex_buffer;
   gfx::Buffer index_buffer;
   uint32_t index_count = 0;
+  MeshBounds bounds;
 };
 
 } // namespace strafe::renderer

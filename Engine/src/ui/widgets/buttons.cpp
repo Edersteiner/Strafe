@@ -9,12 +9,16 @@
 
 namespace strafe::ui {
 
+namespace {
+constexpr float kFlatPaddingX = 4.0f;
+} // namespace
+
 bool flatButton(const char *label) {
   ImGui::PushStyleColor(ImGuiCol_Button, color(Color::Hover, 0.0f));
   ImGui::PushStyleColor(ImGuiCol_ButtonHovered, color(Color::Hover));
   ImGui::PushStyleColor(ImGuiCol_ButtonActive, color(Color::Pressed));
   // The usual height, so it lines up with text and other frames on its line.
-  ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {4.0f, ImGui::GetStyle().FramePadding.y});
+  ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {kFlatPaddingX, ImGui::GetStyle().FramePadding.y});
   ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
   const bool clicked = ImGui::Button(label);
   ImGui::PopStyleVar(2);
@@ -29,6 +33,10 @@ bool iconButton(const char *id, std::string_view icon, std::string_view tooltip)
     ImGui::SetTooltip("%.*s", static_cast<int>(tooltip.size()), tooltip.data());
   }
   return clicked;
+}
+
+float iconButtonWidth(std::string_view icon) {
+  return ImGui::CalcTextSize(icon.data(), icon.data() + icon.size()).x + (2.0f * kFlatPaddingX);
 }
 
 } // namespace strafe::ui

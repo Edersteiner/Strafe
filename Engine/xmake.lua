@@ -20,6 +20,8 @@ target("Strafe")
     add_defines("VK_NO_PROTOTYPES", { public = true })
     -- Vulkan clip space uses a [0, 1] depth range.
     add_defines("GLM_FORCE_DEPTH_ZERO_TO_ONE")
+    -- glm puts Euler angle conversions under gtx, its extensions.
+    add_defines("GLM_ENABLE_EXPERIMENTAL")
 
     if is_mode("debug") then
       add_defines("STRAFE_DEBUG", { public = true })

@@ -1,5 +1,7 @@
 #include "strafe/renderer/mesh_store.h"
 
+#include <algorithm>
+
 #include "strafe/core/log.h"
 #include "strafe/gfx/buffer.h"
 #include "strafe/gfx/framering.h"
@@ -51,7 +53,16 @@ std::optional<MeshId> MeshStore::create(std::span<const Vertex> vertices, std::s
       *device_, index_bytes.size(), VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
       gfx::BufferMemory::DeviceLocal);
 
-  Mesh mesh{.index_count = static_cast<uint32_t>(indices.size())};
+  MeshBounds bounds{.min = vertices.front().position, .max = vertices.front().position};
+  for (const Vertex &vertex : vertices) {
+    bounds.min = {
+        std::min(bounds.min.x, vertex.position.x), std::min(bounds.min.y, vertex.position.y),
+        std::min(bounds.min.z, vertex.position.z)};
+    bounds.max = {
+        std::max(bounds.max.x, vertex.position.x), std::max(bounds.max.y, vertex.position.y),
+        std::max(bounds.max.z, vertex.position.z)};
+  }
+  Mesh mesh{.index_count = static_cast<uint32_t>(indices.size()), .bounds = bounds};
   if (vertex_buffer) {
     mesh.vertex_buffer = *vertex_buffer;
   }
