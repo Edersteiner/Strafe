@@ -14,6 +14,7 @@
 #include "strafe/core/types/vec3.h"
 #include "strafe/core/utils.h"
 #include "strafe/ecs/component_registry.h"
+#include "strafe/ecs/pool.h"
 #include "strafe/ecs/system.h"
 #include "strafe/engine.h"
 #include "strafe/game_data.h"
@@ -37,6 +38,7 @@
 #include <string_view>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace strafe::editor {
 
@@ -71,6 +73,51 @@ json::Value::Object &componentsOf(json::Value &definition) {
     components->data = json::Value::Object{};
   }
   return std::get<json::Value::Object>(components->data);
+}
+
+// The fields of a component that the definition exposes to maps.
+std::vector<std::string> exposedFields(const json::Value &definition, std::string_view component) {
+  std::vector<std::string> fields;
+  const json::Value *exposed = definition.find("exposed");
+  const json::Value *listed = exposed != nullptr ? exposed->find(component) : nullptr;
+  if (const auto *names = listed != nullptr ? std::get_if<json::Value::Array>(&listed->data) : nullptr) {
+    for (const json::Value &name : *names) {
+      if (const auto *text = std::get_if<std::string>(&name.data)) {
+        fields.push_back(*text);
+      }
+    }
+  }
+  return fields;
+}
+
+// Replaces the component's exposed fields, leaving out what's empty so a
+// definition that exposes nothing has no "exposed".
+void setExposedFields(json::Value &definition, std::string_view component, const std::vector<std::string> &fields) {
+  auto *members = std::get_if<json::Value::Object>(&definition.data);
+  if (members == nullptr) {
+    return;
+  }
+  json::Value *exposed = definition.find("exposed");
+  if (exposed == nullptr || !std::holds_alternative<json::Value::Object>(exposed->data)) {
+    if (fields.empty()) {
+      return;
+    }
+    std::erase_if(*members, [](const json::Value::Member &member) { return member.key == "exposed"; });
+    members->push_back({.key = "exposed", .value = {json::Value::Object{}}});
+    exposed = &members->back().value;
+  }
+  auto &components = std::get<json::Value::Object>(exposed->data);
+  std::erase_if(components, [&](const json::Value::Member &member) { return member.key == component; });
+  if (!fields.empty()) {
+    json::Value::Array names;
+    for (const std::string &field : fields) {
+      names.push_back({field});
+    }
+    components.push_back({.key = std::string(component), .value = {std::move(names)}});
+  }
+  if (components.empty()) {
+    std::erase_if(*members, [](const json::Value::Member &member) { return member.key == "exposed"; });
+  }
 }
 
 // "strafe::Transform" as "Transform". The file and tooltips keep the full name.
@@ -333,6 +380,10 @@ void EntityView::drawComponents(const ImGuiWindowClass &window_class) {
   json::Value &definition = *definition_;
   json::Value::Object &components = componentsOf(definition);
   std::optional<std::string> removed;
+  // Written after the loop, since adding "exposed" could move components.
+  std::optional<std::pair<std::string, std::vector<std::string>>> exposure_change;
+  // Reported once everything is written, so the undo step holds all of it.
+  InspectResult result;
   for (json::Value::Member &member : components) {
     ImGui::PushID(member.key.c_str());
     const gamedata::Component *known = project->findComponent(member.key);
@@ -368,7 +419,16 @@ void EntityView::drawComponents(const ImGuiWindowClass &window_class) {
 
     if (open) {
       if (known != nullptr) {
-        edited(inspect("values", project->game_data, member.key, member.value, {.base = &known->default_value}));
+        std::vector<std::string> exposed = exposedFields(definition, member.key);
+        // Placing an entity is what a map is for, so it can always move one.
+        const Exposure exposure{.fields = &exposed, .all = member.key == ecs::componentName<Transform>()};
+        const std::vector<std::string> exposed_before = exposed;
+        result |= inspect(
+            "values", project->game_data, member.key, member.value,
+            {.base = &known->default_value, .exposure = &exposure});
+        if (exposed != exposed_before) {
+          exposure_change.emplace(member.key, std::move(exposed));
+        }
       } else {
         ui::textMuted("The game has no such component, so it fails to read this file.");
         ImGui::PushFont(ui::monoFont(), ui::kMonoFontSize);
@@ -381,8 +441,13 @@ void EntityView::drawComponents(const ImGuiWindowClass &window_class) {
   }
   if (removed) {
     std::erase_if(components, [&](const json::Value::Member &member) { return member.key == *removed; });
-    edited({.changed = true, .finished = true});
+    setExposedFields(definition, *removed, {});
+    result |= InspectResult{.changed = true, .finished = true};
   }
+  if (exposure_change) {
+    setExposedFields(definition, exposure_change->first, exposure_change->second);
+  }
+  edited(result);
 
   ImGui::Spacing();
   drawAddComponent(*project, componentsOf(definition));

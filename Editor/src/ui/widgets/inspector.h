@@ -3,7 +3,9 @@
 #include "strafe/core/json_value.h"
 #include "strafe/game_data.h"
 
+#include <string>
 #include <string_view>
+#include <vector>
 
 namespace strafe::editor {
 
@@ -22,9 +24,19 @@ struct InspectResult {
   }
 };
 
+// Which fields of a record maps may change, toggled from each field's row.
+struct Exposure {
+  // The exposed fields by name.
+  std::vector<std::string> *fields = nullptr;
+  // Every field is exposed, which the toggles show without changing.
+  bool all = false;
+};
+
 struct InspectOptions {
   const json::Value *base = nullptr;
   bool read_only = false;
+  // Only for a record. Null hides the toggles.
+  const Exposure *exposure = nullptr;
 };
 
 // Edits value as the type named type_name in game_data.types, one row per

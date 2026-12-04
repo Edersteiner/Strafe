@@ -68,5 +68,9 @@ inline constexpr const char *kSave = "\xEE\x89\x88";
 inline constexpr const char *kTrash = "\xEE\x92\xA6";
 // The home view. Phosphor "house", U+E2C2.
 inline constexpr const char *kHouse = "\xEE\x8B\x82";
+// A field maps may change. Phosphor "eye", U+E220.
+inline constexpr const char *kEye = "\xEE\x88\xA0";
+// A field maps can't change. Phosphor "eye-slash", U+E224.
+inline constexpr const char *kEyeSlash = "\xEE\x88\xA4";
 
 } // namespace strafe::ui::icon

@@ -124,7 +124,31 @@ struct Label {
   // An icon button at the end of the label, like reset or remove.
   const char *button = nullptr;
   std::string_view button_tooltip;
+  // Whether maps may change the field, shown as a toggle at the label's start.
+  // Unset for no toggle.
+  std::optional<bool> exposed;
+  // The toggle shows exposed without changing.
+  bool exposure_locked = false;
+  // Set when the toggle is clicked.
+  bool *exposure_clicked = nullptr;
 };
+
+// The toggle at the start of a field's label for whether maps may change it.
+void exposureToggle(const Label &label, bool exposed) {
+  std::string_view tooltip = "Maps can't change this. Click to expose it";
+  if (label.exposure_locked) {
+    tooltip = "Maps can always change this";
+  } else if (exposed) {
+    tooltip = "Maps can change this. Click to hide it from them";
+  }
+  ImGui::PushStyleColor(ImGuiCol_Text, ui::color(exposed ? ui::Color::Accent : ui::Color::TextMuted));
+  const bool clicked = ui::iconButton("expose", exposed ? ui::icon::kEye : ui::icon::kEyeSlash, tooltip);
+  ImGui::PopStyleColor();
+  if (clicked && !label.exposure_locked && label.exposure_clicked != nullptr) {
+    *label.exposure_clicked = true;
+  }
+  ImGui::SameLine(0.0f, 0.0f);
+}
 
 // Room at the end of every editor for a row's button, kept even on rows
 // without one so the editors all end at the same edge.
@@ -137,6 +161,9 @@ bool beginRow(const Label &label, bool group, bool *button_clicked) {
   ImGui::TableNextRow();
   ImGui::TableSetColumnIndex(0);
   ImGui::AlignTextToFramePadding();
+  if (label.exposed) {
+    exposureToggle(label, *label.exposed);
+  }
   ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_SpanAvailWidth;
   flags |= group ? ImGuiTreeNodeFlags_DefaultOpen : ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
   const bool colored = label.inherited || label.unknown;
@@ -464,7 +491,9 @@ void eraseMember(Value &record, std::string_view key) {
 // One row per field. With a base, a field value leaves out shows the base's,
 // and a record field holds only the fields set inside it, like value does.
 // NOLINTNEXTLINE(misc-no-recursion): see valueRows.
-InspectResult recordRows(const Context &context, const gamedata::Type &type, Value &value, const Value *base) {
+InspectResult recordRows(
+    const Context &context, const gamedata::Type &type, Value &value, const Value *base,
+    const Exposure *exposure = nullptr) {
   InspectResult result;
   for (const gamedata::Field &field : type.fields) {
     ImGui::PushID(field.name.c_str());
@@ -484,15 +513,31 @@ InspectResult recordRows(const Context &context, const gamedata::Type &type, Val
       working = emptyValue(context.game_data, field.type);
     }
     const bool overridden = base != nullptr && own != nullptr;
+    bool expose_clicked = false;
+    std::optional<bool> exposed;
+    if (exposure != nullptr) {
+      exposed = exposure->all || std::ranges::find(*exposure->fields, field.name) != exposure->fields->end();
+    }
     const Label label{
         .text = field.name,
         .help = field.help,
         .inherited = base != nullptr && own == nullptr,
         .button = overridden ? ui::icon::kReset : nullptr,
         .button_tooltip = "Back to the default",
+        .exposed = exposed,
+        .exposure_locked = exposure != nullptr && exposure->all,
+        .exposure_clicked = &expose_clicked,
     };
     bool reset = false;
     const InspectResult edit = valueRows(context, label, field.type, working, nested ? inherited : nullptr, &reset);
+    if (expose_clicked) {
+      if (*exposed) {
+        std::erase(*exposure->fields, field.name);
+      } else {
+        exposure->fields->push_back(field.name);
+      }
+      result |= instant(true);
+    }
     if (reset) {
       eraseMember(value, field.name);
       result |= instant(true);
@@ -688,7 +733,7 @@ InspectResult inspect(
     ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 0.4f);
     ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch, 0.6f);
     if (record) {
-      result = recordRows(context, *type, value, options.base);
+      result = recordRows(context, *type, value, options.base, options.exposure);
     } else {
       bool unused = false;
       result = valueRows(context, Label{.text = id}, type_name, value, nullptr, &unused);
