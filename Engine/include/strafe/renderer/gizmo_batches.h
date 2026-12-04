@@ -50,6 +50,10 @@ public:
   // first view of the frame before.
   void setMainView(const Camera &camera, ViewSize size);
 
+  // Called by every handle, so one that's no longer drawn stops being
+  // hovered or held.
+  void handleUsed() { handles_used_ = true; }
+
   // This frame's, replacing any set before.
   void setInfiniteGrid(const InfiniteGrid &grid) { infinite_grid_ = grid; }
   // Whether endFrame wrote an infinite grid's parameters for this frame.
@@ -72,6 +76,7 @@ private:
 
   bool shown_ = false;
   bool collecting_ = false;
+  bool handles_used_ = false;
   float last_time_ = 0.0f;
   Camera main_camera_;
   ViewSize main_size_{.width = 1, .height = 1};

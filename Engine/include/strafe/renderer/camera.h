@@ -2,7 +2,9 @@
 
 #include "strafe/core/math.h"
 #include "strafe/core/types/mat4.h"
+#include "strafe/core/types/ray.h"
 #include "strafe/core/types/transform.h"
+#include "strafe/core/types/vec2.h"
 #include "strafe/core/types/vec3.h"
 
 #include <variant>
@@ -37,6 +39,10 @@ struct Camera {
 Mat4 viewMatrix(const Camera &camera);
 
 Mat4 projectionMatrix(const Projection &projection, float aspect);
+
+// The ray through a pixel of a view the camera renders, from the top left,
+// such as the one under the cursor.
+Ray pixelRay(const Camera &camera, Vec2 view_size, Vec2 pixel);
 
 // Both projections map the near plane to depth 1 and the far plane to depth 0
 // (reverse-Z), and flip Y into Vulkan's Y-down clip space.

@@ -70,6 +70,12 @@ inline constexpr const char *kTrash = "\xEE\x92\xA6";
 inline constexpr const char *kHouse = "\xEE\x8B\x82";
 // A brush in a map. Phosphor "wall", U+E688.
 inline constexpr const char *kBrush = "\xEE\x9A\x88";
+// Moving with handles. Phosphor "arrows-out-cardinal", U+E0A4.
+inline constexpr const char *kMove = "\xEE\x82\xA4";
+// Turning with handles. Phosphor "arrow-clockwise", U+E036.
+inline constexpr const char *kRotate = "\xEE\x80\xB6";
+// Scaling with handles. Phosphor "resize", U+ED6E.
+inline constexpr const char *kScale = "\xEE\xB5\xAE";
 // A field maps may change. Phosphor "eye", U+E220.
 inline constexpr const char *kEye = "\xEE\x88\xA0";
 // A field maps can't change. Phosphor "eye-slash", U+E224.

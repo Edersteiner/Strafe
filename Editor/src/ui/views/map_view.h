@@ -8,11 +8,11 @@
 #include "ui/view.h"
 #include "ui/widgets/document_buttons.h"
 
+#include "strafe/gizmos.h"
 #include "strafe/renderer/view.h"
 
 #include <imgui.h>
 
-#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -58,6 +58,8 @@ private:
   void drawOutliner(const ImGuiWindowClass &window_class);
   void drawInspector(const ImGuiWindowClass &window_class);
   void drawGizmos() const;
+  // The selection's handles, which edit it.
+  void drawHandles();
 
   EditorApp &app_;
   std::string path_;
@@ -69,14 +71,18 @@ private:
 
   DefinitionCache definitions_;
   MapScene scene_;
-  // The document revision the scene was spawned from.
-  std::optional<uint64_t> scene_revision_;
+  // The document changed since the scene was spawned.
+  bool scene_stale_ = true;
+  // The scene has been spawned from the document at least once, so it has
+  // a placement for each of its entities, or more after a removal this frame.
+  bool scene_built_ = false;
   // When to look for changed definition files next, in ImGui time.
   double next_definition_check_ = 0.0;
 
   renderer::ViewId view_id_;
   FlyCamera camera_;
   float grid_size_ = 1.0f;
+  HandleMode handle_mode_ = HandleMode::Translate;
 };
 
 } // namespace strafe::editor

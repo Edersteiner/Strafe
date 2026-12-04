@@ -7,6 +7,8 @@
 #include <iterator>
 #include <optional>
 #include <string>
+#include <utility>
+#include <variant>
 
 namespace strafe::editor {
 
@@ -22,6 +24,28 @@ bool saveMapDocument(std::string_view path, const MapDocument &document) {
     return false;
   }
   return true;
+}
+
+namespace {
+
+// The member of an object, added at the end when it's missing.
+json::Value &memberOf(json::Value &object, std::string_view key, json::Value initial) {
+  if (!std::holds_alternative<json::Value::Object>(object.data)) {
+    object.data = json::Value::Object{};
+  }
+  if (json::Value *found = object.find(key)) {
+    return *found;
+  }
+  auto &members = std::get<json::Value::Object>(object.data);
+  members.push_back({.key = std::string(key), .value = std::move(initial)});
+  return members.back().value;
+}
+
+} // namespace
+
+void setOverride(Placement &placement, std::string_view component, std::string_view field, json::Value value) {
+  json::Value &values = memberOf(placement.overrides, component, {json::Value::Object{}});
+  memberOf(values, field, {}) = std::move(value);
 }
 
 bool contains(const MapDocument &document, MapItem item) {

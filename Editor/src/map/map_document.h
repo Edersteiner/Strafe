@@ -40,6 +40,10 @@ struct MapItem {
   bool operator==(const MapItem &) const = default;
 };
 
+// Sets one field of a component in the placement's overrides, like
+// ("strafe::Transform", "position", [0, 2, -8]).
+void setOverride(Placement &placement, std::string_view component, std::string_view field, json::Value value);
+
 // Logs why when the file can't be read.
 std::optional<MapDocument> loadMapDocument(std::string_view path);
 bool saveMapDocument(std::string_view path, const MapDocument &document);

@@ -64,12 +64,25 @@ void MapScene::draw(const MapDocument &document) {
   Engine::systems().run(ecs::Stage::Render, entities_, ImGui::GetIO().DeltaTime);
 }
 
+const std::string &MapScene::name(size_t placement) const {
+  static const std::string kNone;
+  const Spawned *spawned = find(placement);
+  return spawned != nullptr ? spawned->name : kNone;
+}
+
+bool MapScene::valid(size_t placement) const {
+  const Spawned *spawned = find(placement);
+  return spawned != nullptr && spawned->valid;
+}
+
 const Transform *MapScene::transform(size_t placement) const {
-  return entities_.tryGet<Transform>(placements_[placement].entity);
+  const Spawned *spawned = find(placement);
+  return spawned != nullptr ? entities_.tryGet<Transform>(spawned->entity) : nullptr;
 }
 
 bool MapScene::hasMesh(size_t placement) const {
-  return entities_.tryGet<MeshRenderer>(placements_[placement].entity) != nullptr;
+  const Spawned *spawned = find(placement);
+  return spawned != nullptr && entities_.tryGet<MeshRenderer>(spawned->entity) != nullptr;
 }
 
 std::optional<OrientedBox> MapScene::bounds(size_t placement) const {
@@ -77,7 +90,7 @@ std::optional<OrientedBox> MapScene::bounds(size_t placement) const {
   if (placed == nullptr) {
     return std::nullopt;
   }
-  const auto *mesh_renderer = entities_.tryGet<MeshRenderer>(placements_[placement].entity);
+  const auto *mesh_renderer = entities_.tryGet<MeshRenderer>(find(placement)->entity);
   const std::optional<renderer::MeshBounds> mesh =
       mesh_renderer != nullptr ? Renderer::meshBounds(Resources::get(mesh_renderer->mesh)) : std::nullopt;
   if (!mesh) {

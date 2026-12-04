@@ -5,6 +5,7 @@
 // IWYU pragma: begin_exports
 #include "strafe/core/types/mat4.h"
 #include "strafe/core/types/quat.h"
+#include "strafe/core/types/ray.h"
 #include "strafe/core/types/transform.h"
 #include "strafe/core/types/vec2.h"
 #include "strafe/core/types/vec3.h"

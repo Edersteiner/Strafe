@@ -86,21 +86,21 @@ void GizmoBatches::beginFrame(float time) {
     Im3d::EndFrame();
   }
 
+  // A handle that's no longer drawn would stay hovered or held.
+  if (!handles_used_) {
+    Im3d::GetContext().resetId();
+  }
+  handles_used_ = false;
+
   Im3d::AppData &app = Im3d::GetAppData();
   app.m_deltaTime = std::max(time - last_time_, 0.0f);
   last_time_ = time;
-  app.m_viewportSize = {static_cast<float>(main_size_.width), static_cast<float>(main_size_.height)};
-  app.m_viewOrigin = toIm3d(main_camera_.transform.position);
-  app.m_viewDirection = toIm3d(main_camera_.transform.rotation * Vec3(0.0f, 0.0f, -1.0f));
-  app.m_worldUp = {0.0f, 1.0f, 0.0f};
-  if (const auto *perspective = std::get_if<Perspective>(&main_camera_.projection)) {
-    app.m_projOrtho = false;
-    app.m_projScaleY = std::tan(perspective->fov_y * 0.5f) * 2.0f;
-  } else {
-    app.m_projOrtho = true;
-    app.m_projScaleY = std::get<Orthographic>(main_camera_.projection).height;
-  }
+  setView(app, main_camera_, {static_cast<float>(main_size_.width), static_cast<float>(main_size_.height)});
   Im3d::NewFrame();
+  // NewFrame took the button from the frame before's handle input. Without
+  // new input this frame, the next sees it released.
+  app.m_keyDown[Im3d::Action_Select] = false;
+  pointCursorAway(app);
   collecting_ = true;
 }
 

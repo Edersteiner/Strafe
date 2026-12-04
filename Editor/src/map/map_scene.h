@@ -33,10 +33,13 @@ public:
   // Draws the brushes and entities into this frame's views.
   void draw(const MapDocument &document);
 
+  // Each takes a placement's index in the document. One the scene doesn't
+  // have yet, added since it was spawned, reads as empty.
+
   // The placement's display name: its Name, or else its definition's file name.
-  const std::string &name(size_t placement) const { return placements_[placement].name; }
+  const std::string &name(size_t placement) const;
   // Whether the placement's definition can be read.
-  bool valid(size_t placement) const { return placements_[placement].valid; }
+  bool valid(size_t placement) const;
   // The placement's Transform, when its definition has one.
   const Transform *transform(size_t placement) const;
   bool hasMesh(size_t placement) const;
@@ -50,6 +53,10 @@ private:
     std::string name;
     bool valid = false;
   };
+
+  const Spawned *find(size_t placement) const {
+    return placement < placements_.size() ? &placements_[placement] : nullptr;
+  }
 
   ecs::Registry entities_;
   // One per placement, in the document's order.

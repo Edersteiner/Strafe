@@ -1,150 +1,190 @@
 {
-	"name": "The Crypt",
-	"brushes": [
-		{
-			"min": [-5, -0.5, -30],
-			"max": [5, 0, 6],
-			"material": "assets/materials/brushes/crypt_floor.material",
-		},
-		{
-			"min": [-6, 4.5, -31],
-			"max": [6, 5, 7],
-			"material": "assets/materials/brushes/metal.material",
-		},
-		{
-			"min": [-6, 0, -31],
-			"max": [-5, 4.5, 7],
-			"material": "assets/materials/brushes/green_brick.material",
-		},
-		{
-			"min": [5, 0, -31],
-			"max": [6, 4.5, 7],
-			"material": "assets/materials/brushes/green_brick.material",
-		},
-		{
-			"min": [-5, 0, -31],
-			"max": [5, 4.5, -30],
-			"material": "assets/materials/brushes/green_brick.material",
-		},
-		{
-			"min": [-5, 0, 6],
-			"max": [5, 4.5, 7],
-			"material": "assets/materials/brushes/green_brick.material",
-		},
-		{
-			"min": [-4.5, 0, -0.5],
-			"max": [-3.5, 4.5, 0.5],
-			"material": "assets/materials/brushes/pillar.material",
-		},
-		{
-			"min": [3.5, 0, -0.5],
-			"max": [4.5, 4.5, 0.5],
-			"material": "assets/materials/brushes/pillar.material",
-		},
-		{
-			"min": [-4.5, 0, -8.5],
-			"max": [-3.5, 4.5, -7.5],
-			"material": "assets/materials/brushes/pillar.material",
-		},
-		{
-			"min": [3.5, 0, -8.5],
-			"max": [4.5, 4.5, -7.5],
-			"material": "assets/materials/brushes/pillar.material",
-		},
-		{
-			"min": [-4.5, 0, -16.5],
-			"max": [-3.5, 4.5, -15.5],
-			"material": "assets/materials/brushes/pillar.material",
-		},
-		{
-			"min": [3.5, 0, -16.5],
-			"max": [4.5, 4.5, -15.5],
-			"material": "assets/materials/brushes/pillar.material",
-		},
-		{
-			"min": [-4.5, 0, -24.5],
-			"max": [-3.5, 4.5, -23.5],
-			"material": "assets/materials/brushes/pillar.material",
-		},
-		{
-			"min": [3.5, 0, -24.5],
-			"max": [4.5, 4.5, -23.5],
-			"material": "assets/materials/brushes/pillar.material",
-		},
-		{
-			"min": [-5, 0, -30],
-			"max": [5, 0.5, -26],
-			"material": "assets/materials/brushes/pillar.material",
-		},
-	],
-	"entities": [
-		{
-			"entity": "builtin:directional_light",
-			"overrides": {
-				"strafe::DirectionalLight": {
-					"direction": [0.3, -1, 0.2],
-					"color": [0.7, 0.75, 0.9],
-					"ambient": [0.22, 0.24, 0.3],
-				},
-			},
-		},
-		{
-			"entity": "assets/entities/player.entity",
-			"overrides": { "strafe::Transform": { "position": [0, 1.6, 4] } },
-		},
-		{
-			"entity": "assets/entities/silver_key.entity",
-			"overrides": { "strafe::Transform": { "position": [-2.5, 0.3, -4] } },
-		},
-		{
-			"entity": "assets/entities/silver_key.entity",
-			"overrides": { "strafe::Transform": { "position": [2.5, 0.3, -12] } },
-		},
-		{
-			"entity": "assets/entities/silver_key.entity",
-			"overrides": { "strafe::Transform": { "position": [-2.5, 0.3, -20] } },
-		},
-		{
-			"entity": "assets/entities/silver_key.entity",
-			"overrides": { "strafe::Transform": { "position": [0, 3.2, -16] } },
-		},
-		{
-			"entity": "assets/entities/rune.entity",
-			"overrides": { "strafe::Transform": { "position": [0, 0.5, -28] } },
-		},
-		{
-			"entity": "assets/entities/ogre_statue.entity",
-			"overrides": {
-				"strafe::Transform": {
-					"position": [-4, 0.75, -12],
-					"rotation": [0, -90, 0],
-				},
-			},
-		},
-		{
-			"entity": "assets/entities/ogre_statue.entity",
-			"overrides": {
-				"strafe::Transform": {
-					"position": [4, 0.75, -20],
-					"rotation": [0, 90, 0],
-				},
-			},
-		},
-		{
-			"entity": "assets/entities/armor.entity",
-			"overrides": { "strafe::Transform": { "position": [-3, 0.2, -28] } },
-		},
-		{
-			"entity": "assets/entities/armor.entity",
-			"overrides": { "strafe::Transform": { "position": [3, 0.2, -28] } },
-		},
-		{
-			"entity": "assets/entities/candle.entity",
-			"overrides": { "strafe::Transform": { "position": [-1.5, 0.79, -26.3] } },
-		},
-		{
-			"entity": "assets/entities/candle.entity",
-			"overrides": { "strafe::Transform": { "position": [1.5, 0.79, -26.3] } },
-		},
-	],
+  "name": "The Crypt",
+  "brushes": [
+    {
+      "min": [-5.0, -0.5, -30.0],
+      "max": [5.0, 0.0, 6.0],
+      "material": "assets/materials/brushes/crypt_floor.material"
+    },
+    {
+      "min": [-6.0, 4.5, -31.0],
+      "max": [6.0, 5.0, 7.0],
+      "material": "assets/materials/brushes/metal.material"
+    },
+    {
+      "min": [-6.0, 0.0, -31.0],
+      "max": [-5.0, 4.5, 7.0],
+      "material": "assets/materials/brushes/green_brick.material"
+    },
+    {
+      "min": [5.0, 0.0, -31.0],
+      "max": [6.0, 4.5, 7.0],
+      "material": "assets/materials/brushes/green_brick.material"
+    },
+    {
+      "min": [-5.0, 0.0, -31.0],
+      "max": [5.0, 4.5, -30.0],
+      "material": "assets/materials/brushes/green_brick.material"
+    },
+    {
+      "min": [-5.0, 0.0, 6.0],
+      "max": [5.0, 4.5, 7.0],
+      "material": "assets/materials/brushes/green_brick.material"
+    },
+    {
+      "min": [-4.5, 0.0, -0.5],
+      "max": [-3.5, 4.5, 0.5],
+      "material": "assets/materials/brushes/pillar.material"
+    },
+    {
+      "min": [3.5, 0.0, -0.5],
+      "max": [4.5, 4.5, 0.5],
+      "material": "assets/materials/brushes/pillar.material"
+    },
+    {
+      "min": [-4.5, 0.0, -8.5],
+      "max": [-3.5, 4.5, -7.5],
+      "material": "assets/materials/brushes/pillar.material"
+    },
+    {
+      "min": [3.5, 0.0, -8.5],
+      "max": [4.5, 4.5, -7.5],
+      "material": "assets/materials/brushes/pillar.material"
+    },
+    {
+      "min": [-4.5, 0.0, -16.5],
+      "max": [-3.5, 4.5, -15.5],
+      "material": "assets/materials/brushes/pillar.material"
+    },
+    {
+      "min": [3.5, 0.0, -16.5],
+      "max": [4.5, 4.5, -15.5],
+      "material": "assets/materials/brushes/pillar.material"
+    },
+    {
+      "min": [-4.5, 0.0, -24.5],
+      "max": [-3.5, 4.5, -23.5],
+      "material": "assets/materials/brushes/pillar.material"
+    },
+    {
+      "min": [3.5, 0.0, -24.5],
+      "max": [4.5, 4.5, -23.5],
+      "material": "assets/materials/brushes/pillar.material"
+    },
+    {
+      "min": [-5.0, 0.0, -30.0],
+      "max": [5.0, 0.5, -26.0],
+      "material": "assets/materials/brushes/pillar.material"
+    }
+  ],
+  "entities": [
+    {
+      "entity": "builtin:directional_light",
+      "overrides": {
+        "strafe::DirectionalLight": {
+          "direction": [0.3, -1, 0.2],
+          "color": [0.7, 0.75, 0.9],
+          "ambient": [0.22, 0.24, 0.3]
+        }
+      }
+    },
+    {
+      "entity": "assets/entities/player.entity",
+      "overrides": {
+        "strafe::Transform": {
+          "position": [0.0, 1.6, 4.0]
+        }
+      }
+    },
+    {
+      "entity": "assets/entities/silver_key.entity",
+      "overrides": {
+        "strafe::Transform": {
+          "position": [-2.5, 0.3, -4]
+        }
+      }
+    },
+    {
+      "entity": "assets/entities/silver_key.entity",
+      "overrides": {
+        "strafe::Transform": {
+          "position": [2.5, 0.3, -12]
+        }
+      }
+    },
+    {
+      "entity": "assets/entities/silver_key.entity",
+      "overrides": {
+        "strafe::Transform": {
+          "position": [-2.5, 0.3, -20]
+        }
+      }
+    },
+    {
+      "entity": "assets/entities/silver_key.entity",
+      "overrides": {
+        "strafe::Transform": {
+          "position": [0, 3.2, -16]
+        }
+      }
+    },
+    {
+      "entity": "assets/entities/rune.entity",
+      "overrides": {
+        "strafe::Transform": {
+          "position": [0, 0.5, -28]
+        }
+      }
+    },
+    {
+      "entity": "assets/entities/ogre_statue.entity",
+      "overrides": {
+        "strafe::Transform": {
+          "position": [-4.0, 0.75, -13.0],
+          "rotation": [0, -90, 0]
+        }
+      }
+    },
+    {
+      "entity": "assets/entities/ogre_statue.entity",
+      "overrides": {
+        "strafe::Transform": {
+          "position": [4, 0.75, -20],
+          "rotation": [0, 90, 0]
+        }
+      }
+    },
+    {
+      "entity": "assets/entities/armor.entity",
+      "overrides": {
+        "strafe::Transform": {
+          "position": [-3, 0.2, -28]
+        }
+      }
+    },
+    {
+      "entity": "assets/entities/armor.entity",
+      "overrides": {
+        "strafe::Transform": {
+          "position": [3, 0.2, -28]
+        }
+      }
+    },
+    {
+      "entity": "assets/entities/candle.entity",
+      "overrides": {
+        "strafe::Transform": {
+          "position": [-1.5, 0.79, -26.3]
+        }
+      }
+    },
+    {
+      "entity": "assets/entities/candle.entity",
+      "overrides": {
+        "strafe::Transform": {
+          "position": [1.5, 0.79, -26.3]
+        }
+      }
+    }
+  ]
 }

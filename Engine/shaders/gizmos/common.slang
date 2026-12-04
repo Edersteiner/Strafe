@@ -9,10 +9,8 @@ struct GizmoVertex {
 struct GizmoFragment {
     float4 position : SV_Position;
     float4 color : COLOR0;
-    // Pixels from the middle of the line or point, and the half thickness
-    // the edge fades out at.
-    float2 edge : TEXCOORD0;
-    float half_size : TEXCOORD1;
+    noperspective float2 edge : TEXCOORD0;
+    noperspective float half_size : TEXCOORD1;
 }
 
 // The renderer passes the gizmo vertices where a mesh's would go.

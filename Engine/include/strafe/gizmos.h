@@ -1,8 +1,13 @@
 #pragma once
 
 #include "strafe/core/types/transform.h"
+#include "strafe/core/types/vec2.h"
 #include "strafe/core/types/vec3.h"
 #include "strafe/core/types/vec4.h"
+#include "strafe/renderer/camera.h"
+
+#include <cstdint>
+#include <string_view>
 
 namespace strafe {
 class Application;
@@ -29,6 +34,39 @@ struct InfiniteGrid {
   Vec4 major_color{1.0f, 1.0f, 1.0f, 0.2f};
   float fade_distance = 60.0f;
   bool axes = true;
+};
+
+enum class HandleMode : uint8_t { Translate, Rotate, Scale };
+
+// The view the handles are used in, and the mouse in it.
+struct HandleInput {
+  renderer::Camera camera;
+  // In pixels.
+  Vec2 view_size;
+  // In pixels from the view's top left.
+  Vec2 cursor;
+  // The mouse is over the view, so a handle under it can be grabbed. A drag
+  // that leaves the view goes on.
+  bool hovered = false;
+  // The main button is held in the view.
+  bool pressed = false;
+};
+
+// Multiples dragged handles snap to. Zero doesn't snap. Only what a drag
+// changes snaps, like the one coordinate an arrow moves along.
+struct HandleSnap {
+  // In world units, along the world's axes.
+  float translation = 0.0f;
+  // In radians.
+  float rotation = 0.0f;
+  float scale = 0.0f;
+};
+
+struct HandleResult {
+  // The handle changed its value this frame.
+  bool changed = false;
+  // A drag ended this frame, when the button was released.
+  bool finished = false;
 };
 
 // Shapes drawn over the scene for one frame, for debugging and editor tools.
@@ -65,6 +103,25 @@ public:
   // One per frame, so a later call replaces an earlier one. Depth tested, and
   // drawn under the other gizmos.
   static void infiniteGrid(const InfiniteGrid &grid = {});
+
+  // Handles are gizmos the mouse drags to change a value, drawn on top. Each
+  // has an id, unique among the frame's handles, that keeps it held from one
+  // frame to the next. The button takes a frame to reach them, so a press
+  // grabs a handle the frame after.
+  //
+  // Sets the view and mouse for this frame's handles, before any of them.
+  static void setHandleInput(const HandleInput &input);
+  // Arrows, rings or boxes at the transform's position that move, turn or
+  // scale it, along its own axes when local or the world's otherwise. Scale
+  // is always along its own.
+  static HandleResult
+  transformHandle(std::string_view id, Transform &transform, HandleMode mode, bool local, const HandleSnap &snap = {});
+  // An arrow from position along axis that drags position along it. Snaps
+  // the coordinates it changes, so it suits the world's axes.
+  static HandleResult axisHandle(std::string_view id, Vec3 &position, Vec3 axis, Vec4 color, float snap = 0.0f);
+  // A handle is under the mouse or held, so a click is for it rather than
+  // what's behind it.
+  static bool handleHovered();
 
 private:
   friend class Application;

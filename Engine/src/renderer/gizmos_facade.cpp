@@ -2,16 +2,72 @@
 
 #include "renderer/im3d_interop.h"
 
+#include "strafe/core/types/ray.h"
 #include "strafe/core/types/transform.h"
+#include "strafe/renderer/camera.h"
 #include "strafe/renderer/gizmo_batches.h"
 
 #include <im3d.h>
+
+#include <cmath>
+#include <string>
+#include <string_view>
 
 namespace strafe {
 
 renderer::GizmoBatches *Gizmos::batches_ = nullptr;
 
 namespace {
+
+// How long an axisHandle's arrow is on screen.
+constexpr float kAxisHandlePixels = 40.0f;
+
+// Draws a handle's Im3d calls on top, under its id, and finds whether its
+// drag ended.
+class HandleScope {
+public:
+  explicit HandleScope(renderer::GizmoBatches &batches, std::string_view id)
+      : id_(Im3d::MakeId(std::string(id).c_str())), was_held_(Im3d::GetActiveId() == id_) {
+    batches.handleUsed();
+    Im3d::PushLayerId(renderer::onTopLayer());
+  }
+  ~HandleScope() { Im3d::PopLayerId(); }
+
+  HandleScope(const HandleScope &) = delete;
+  HandleScope &operator=(const HandleScope &) = delete;
+
+  Im3d::Id id() const { return id_; }
+  // After the handle's calls, which release it when the button is up.
+  bool finished() const { return was_held_ && Im3d::GetActiveId() != id_; }
+
+private:
+  Im3d::Id id_;
+  bool was_held_;
+};
+
+// Snaps the coordinates of value that differ from before to multiples of
+// snap. Im3d would snap every coordinate, moving the ones a drag leaves alone.
+Vec3 snapChanged(Vec3 value, Vec3 before, float snap) {
+  if (snap <= 0.0f) {
+    return value;
+  }
+  const auto snapped = [&](float coordinate, float old) {
+    return coordinate == old ? coordinate : std::round(coordinate / snap) * snap;
+  };
+  return {snapped(value.x, before.x), snapped(value.y, before.y), snapped(value.z, before.z)};
+}
+
+Im3d::GizmoMode im3dMode(HandleMode mode) {
+  switch (mode) {
+  case HandleMode::Rotate:
+    return Im3d::GizmoMode_Rotation;
+  case HandleMode::Scale:
+    return Im3d::GizmoMode_Scale;
+  case HandleMode::Translate:
+    break;
+  }
+  return Im3d::GizmoMode_Translation;
+}
 
 // Segments around circles and spheres. Im3d's own estimate gives too few to
 // look round at the sizes tools draw them.
@@ -147,6 +203,94 @@ void Gizmos::grid(Vec3 center, float cell_size, int cells, const GizmoStyle &sty
     Im3d::Vertex(renderer::toIm3d(center + Vec3(extent, 0.0f, offset)));
   }
   Im3d::End();
+}
+
+void Gizmos::setHandleInput(const HandleInput &input) {
+  if (!shown()) {
+    return;
+  }
+  Im3d::AppData &app = Im3d::GetAppData();
+  renderer::setView(app, input.camera, input.view_size);
+  if (input.hovered || Im3d::GetActiveId() != Im3d::Id_Invalid) {
+    const Ray ray = renderer::pixelRay(input.camera, input.view_size, input.cursor);
+    app.m_cursorRayOrigin = renderer::toIm3d(ray.origin);
+    app.m_cursorRayDirection = renderer::toIm3d(ray.direction);
+  } else {
+    renderer::pointCursorAway(app);
+  }
+  // Im3d reads it at the start of the next frame.
+  app.m_keyDown[Im3d::Action_Select] = input.pressed;
+}
+
+HandleResult Gizmos::transformHandle(
+    std::string_view id, Transform &transform, HandleMode mode, bool local, const HandleSnap &snap) {
+  if (!shown()) {
+    return {};
+  }
+  const HandleScope scope(*batches_, id);
+  Im3d::AppData &app = Im3d::GetAppData();
+  app.m_snapTranslation = 0.0f;
+  app.m_snapRotation = snap.rotation;
+  app.m_snapScale = 0.0f;
+  Im3d::Context &context = Im3d::GetContext();
+  context.m_gizmoMode = im3dMode(mode);
+  context.m_gizmoLocal = local;
+
+  Im3d::Vec3 position = renderer::toIm3d(transform.position);
+  Im3d::Mat3 rotation = renderer::toIm3d(transform.rotation);
+  Im3d::Vec3 scale = renderer::toIm3d(transform.scale);
+  const Transform before = transform;
+  if (Im3d::Gizmo(scope.id(), &position.x, rotation.m, &scale.x)) {
+    switch (mode) {
+    case HandleMode::Translate:
+      transform.position = snapChanged(renderer::fromIm3d(position), before.position, snap.translation);
+      break;
+    case HandleMode::Rotate:
+      transform.rotation = renderer::quatFromIm3d(rotation);
+      break;
+    case HandleMode::Scale:
+      transform.scale = snapChanged(renderer::fromIm3d(scale), before.scale, snap.scale);
+      break;
+    }
+  }
+  const bool changed =
+      transform.position != before.position || transform.rotation != before.rotation || transform.scale != before.scale;
+  return {.changed = changed, .finished = scope.finished()};
+}
+
+HandleResult Gizmos::axisHandle(std::string_view id, Vec3 &position, Vec3 axis, Vec4 color, float snap) {
+  if (!shown()) {
+    return {};
+  }
+  const HandleScope scope(*batches_, id);
+  Im3d::Context &context = Im3d::GetContext();
+  const Vec3 direction = normalize(axis);
+  const Im3d::Vec3 origin = renderer::toIm3d(position);
+  const float length = context.pixelsToWorldSize(origin, kAxisHandlePixels);
+  const float thickness = context.pixelsToWorldSize(origin, context.m_gizmoSizePixels);
+
+  // As Im3d's own handles do it, so the arrow is hovered and held by id.
+  context.pushId(scope.id());
+  context.m_appId = scope.id();
+  const Im3d::Id arrow = Im3d::MakeId("arrow");
+  context.pushMatrix(Im3d::Mat4(1.0f));
+  context.gizmoAxisTranslation_Draw(
+      arrow, origin, renderer::toIm3d(direction), length, thickness, renderer::toIm3d(color));
+  Im3d::Vec3 moved = origin;
+  const bool held = context.gizmoAxisTranslation_Behavior(
+      arrow, origin, renderer::toIm3d(direction), 0.0f, length, thickness, &moved);
+  context.popMatrix();
+  context.popId();
+
+  const Vec3 before = position;
+  if (held) {
+    position = snapChanged(renderer::fromIm3d(moved), before, snap);
+  }
+  return {.changed = position != before, .finished = scope.finished()};
+}
+
+bool Gizmos::handleHovered() {
+  return shown() && (Im3d::GetHotId() != Im3d::Id_Invalid || Im3d::GetActiveId() != Im3d::Id_Invalid);
 }
 
 } // namespace strafe
