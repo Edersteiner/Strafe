@@ -283,7 +283,7 @@ void InputManager::applyMouseMode() {
   }
 }
 
-bool InputManager::isMouseCaptured() const { return window_ && SDL_GetWindowRelativeMouseMode(window_); }
+bool InputManager::isMouseCaptured() const { return window_ != nullptr && wants_relative_mouse_ && !blocked_; }
 
 bool InputManager::pressesEngineAction(const SDL_Event &event) const {
   InputSource source;

@@ -8,6 +8,7 @@
 #include "strafe/gfx/framering.h"
 #include "strafe/gfx/vk_check.h"
 #include "strafe/ui/theme.h"
+#include "ui/mouse_lock.h"
 #include "ui/view_textures.h"
 
 #include <imgui.h>
@@ -185,6 +186,9 @@ void initializeImgui(Application &app) {
 } // namespace strafe::ui
 
 bool processImguiEvent(const SDL_Event &event) {
+  if (detail::takeLockedMotion(event)) {
+    return true;
+  }
   ImGui_ImplSDL3_ProcessEvent(&event);
 
   // Both flags describe the previous frame, which is how ImGui intends them to be used.
@@ -216,6 +220,7 @@ void beginRenderImgui(bool input_captured) {
     io.ConfigFlags &= ~kCapturedFlags;
   }
 
+  detail::updateMouseLock();
   updateViewTextures();
   ImGui_ImplVulkan_NewFrame();
   ImGui_ImplSDL3_NewFrame();
@@ -232,6 +237,7 @@ void renderImguiWindows() {
 }
 
 void shutdownImgui() {
+  detail::releaseMouseLock();
   freeViewTextures();
   ImGui_ImplVulkan_Shutdown();
   ImGui_ImplSDL3_Shutdown();

@@ -50,7 +50,8 @@ public:
   // While blocked, every action but the engine's reads as released and the
   // mouse is free. Inputs still held when it ends don't count as new presses.
   void setBlocked(bool blocked);
-  // Whether the window is in relative mouse mode right now.
+  // Whether the game has the window in relative mouse mode right now. The UI
+  // locking the mouse for a viewport drag doesn't count.
   bool isMouseCaptured() const;
 
   // Whether the event presses something bound to an engine action.

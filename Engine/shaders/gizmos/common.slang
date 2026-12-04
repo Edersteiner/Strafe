@@ -39,6 +39,15 @@ float4 offsetPixels(float4 clip, float2 pixels) {
     return float4(clip.xy + pixels / (viewport * 0.5) * clip.w, clip.zw);
 }
 
+// Pulls a clip space position this fraction of its depth towards the camera,
+// so gizmos on a surface show rather than fight it. Reverse-Z, so a larger
+// depth is nearer.
+static const float kDepthBias = 1e-4;
+
+float4 biasDepth(float4 clip) {
+    return float4(clip.xy, clip.z * (1.0 + kDepthBias), clip.w);
+}
+
 // Outside the clip volume, so the rasterizer drops the triangle.
 static const float4 kCulled = float4(2.0, 2.0, 2.0, 1.0);
 

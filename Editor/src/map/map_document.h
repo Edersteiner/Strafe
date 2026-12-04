@@ -1,0 +1,54 @@
+#pragma once
+
+#include "strafe/core/json_value.h"
+#include "strafe/world/map.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace strafe::editor {
+
+// An entity in a map: its definition, with values changed on the fields that
+// the definition exposes.
+struct [[reflect]] Placement {
+  // A .entity file or a built-in definition, like "builtin:directional_light".
+  std::string entity;
+  // By component, like {"strafe::Transform": {"position": [0, 2, -8]}}.
+  json::Value overrides{json::Value::Object{}};
+};
+
+// A .map file as the editor changes it. The game reads the same file into
+// world::Map and its entities, with its own loader, so this isn't a [[file]]
+// type.
+struct [[reflect]] MapDocument {
+  std::string name;
+  std::vector<world::Brush> brushes;
+  std::vector<Placement> entities;
+};
+
+// A brush or a placement in a map, by its index.
+struct MapItem {
+  enum class Kind : uint8_t { Brush, Entity };
+
+  Kind kind = Kind::Brush;
+  size_t index = 0;
+
+  bool operator==(const MapItem &) const = default;
+};
+
+// Logs why when the file can't be read.
+std::optional<MapDocument> loadMapDocument(std::string_view path);
+bool saveMapDocument(std::string_view path, const MapDocument &document);
+
+// Whether the item is still in the document, after an undo or a removal.
+bool contains(const MapDocument &document, MapItem item);
+// Removes the item. Later items of its kind move down one index.
+void remove(MapDocument &document, MapItem item);
+
+} // namespace strafe::editor
+
+#include "map/map_document.gen.h"

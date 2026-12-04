@@ -1,5 +1,6 @@
 #pragma once
 
+#include "strafe/core/types/vec2.h"
 #include "strafe/renderer/view.h"
 
 #include <imgui.h>
@@ -13,5 +14,10 @@ namespace strafe::ui {
 // controls. It adds view to this frame's views, so each view.id is drawn once
 // a frame, at most four views a frame.
 void sceneView(const char *id, const renderer::ViewDesc &view, ImVec2 size);
+
+// Hides the cursor and holds it in place, for a drag in a scene view.
+void lockMouse();
+// Pixels the locked mouse moved last frame, +y down. Zero while unlocked.
+Vec2 lockedMouseDelta();
 
 } // namespace strafe::ui

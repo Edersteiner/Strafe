@@ -5,7 +5,7 @@ import gizmos.common;
 GizmoFragment vsMain(uint vertex_id : SV_VulkanVertexID) {
     let vertex = gizmoVertex(vertex_id);
     GizmoFragment output;
-    output.position = mul(frame().view_projection, float4(vertex.position_size.xyz, 1.0));
+    output.position = biasDepth(mul(frame().view_projection, float4(vertex.position_size.xyz, 1.0)));
     output.color = gizmoColor(vertex.color);
     output.edge = float2(0.0);
     // Wide enough that nothing fades.

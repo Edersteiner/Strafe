@@ -1,4 +1,5 @@
 import strafe;
+import gizmos.common;
 
 // Must match InfiniteGridParams in gizmo_batches.cpp (scalar layout).
 struct GridParams {
@@ -37,7 +38,8 @@ GridFragment vsMain(uint vertex_id : SV_VulkanVertexID) {
     let world_position = float3(camera.x + corner.x, params.height, camera.z + corner.y);
 
     GridFragment output;
-    output.position = mul(frame().view_projection, float4(world_position, 1.0));
+    // Biased like the other gizmos, so it shows on floors at its height.
+    output.position = biasDepth(mul(frame().view_projection, float4(world_position, 1.0)));
     output.world_position = world_position;
     return output;
 }

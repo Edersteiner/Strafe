@@ -1,7 +1,9 @@
 #pragma once
 
+#include "core/undo_history.h"
 #include "ui/orbit_camera.h"
 #include "ui/view.h"
+#include "ui/widgets/document_buttons.h"
 #include "ui/widgets/inspector.h"
 
 #include "strafe/core/json_value.h"
@@ -11,10 +13,8 @@
 
 #include <imgui.h>
 
-#include <cstdint>
 #include <optional>
 #include <string>
-#include <vector>
 
 namespace strafe::editor {
 
@@ -28,7 +28,7 @@ public:
 
   const std::string &key() const override { return key_; }
   std::string title() const override;
-  bool unsaved() const override { return revision_ != saved_revision_; }
+  bool unsaved() const override { return history_.unsaved(); }
   bool save() override;
   bool hasPanels() const override { return true; }
 
@@ -38,12 +38,6 @@ public:
   static std::string keyOf(std::string_view path) { return "entity:" + std::string(path); }
 
 private:
-  // The definition at one point in its undo history.
-  struct Snapshot {
-    json::Value definition;
-    uint64_t revision = 0;
-  };
-
   // Reads the file again, which forgets unsaved changes and the undo history.
   void load();
   // Build preview "world", only engine components can show.
@@ -52,6 +46,7 @@ private:
   void edited(const InspectResult &result);
   void undo();
   void redo();
+  void apply(DocumentAction action);
 
   void drawViewport(const ImGuiWindowClass &window_class);
   // The preview's bounds and origin.
@@ -63,19 +58,10 @@ private:
   EditorApp &app_;
   std::string path_;
   std::string key_;
-  // Empty when the file can't be read, which load logged.
+  // Empty when the file can't be read
   std::optional<json::Value> definition_;
 
-  // revision_ names the definition as it is. An edit gives it a new one, and
-  // undo and redo bring back the one they restore, so unsaved compares it
-  // with the revision that was saved.
-  uint64_t revision_ = 0;
-  uint64_t saved_revision_ = 0;
-  uint64_t next_revision_ = 0;
-  // The definition after the last edit that ended, which the next one undoes to.
-  Snapshot committed_;
-  std::vector<Snapshot> undo_;
-  std::vector<Snapshot> redo_;
+  UndoHistory<json::Value> history_;
 
   ecs::Registry preview_;
   // The one entity in preview_, invalid while the file can't be read.

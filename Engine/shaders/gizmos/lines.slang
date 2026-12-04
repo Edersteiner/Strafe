@@ -45,7 +45,7 @@ GizmoFragment vsMain(uint vertex_id : SV_VulkanVertexID) {
     let thickness = max(vertex.position_size.w, 1.0);
     // A pixel more on each side, for the edge to fade over.
     let half_width = thickness * 0.5 + 1.0;
-    output.position = offsetPixels(at_b ? clip_b : clip_a, across * corner.y * half_width);
+    output.position = biasDepth(offsetPixels(at_b ? clip_b : clip_a, across * corner.y * half_width));
     output.color = gizmoColor(vertex.color);
     output.color.a *= min(vertex.position_size.w, 1.0);
     output.edge = float2(corner.y * half_width, 0.0);

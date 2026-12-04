@@ -1,7 +1,9 @@
 #include "entity_view.h"
 
+#include "core/entity_definitions.h"
 #include "core/project.h"
 #include "editor_app.h"
+#include "ui/widgets/document_buttons.h"
 #include "ui/widgets/inspector.h"
 
 #include "strafe/components/rendering/mesh_renderer.h"
@@ -13,7 +15,6 @@
 #include "strafe/core/types/transform.h"
 #include "strafe/core/types/vec3.h"
 #include "strafe/core/utils.h"
-#include "strafe/ecs/component_registry.h"
 #include "strafe/ecs/pool.h"
 #include "strafe/ecs/system.h"
 #include "strafe/engine.h"
@@ -21,9 +22,7 @@
 #include "strafe/gizmos.h"
 #include "strafe/renderer.h"
 #include "strafe/resources.h"
-#include "strafe/ui/icons.h"
 #include "strafe/ui/theme.h"
-#include "strafe/ui/widgets/buttons.h"
 #include "strafe/ui/widgets/scene_view.h"
 #include "strafe/ui/widgets/text.h"
 
@@ -37,14 +36,11 @@
 #include <string>
 #include <string_view>
 #include <utility>
-#include <variant>
 #include <vector>
 
 namespace strafe::editor {
 
 namespace {
-
-constexpr const char *kReloadPopup = "reload";
 
 constexpr ImVec4 kBoundsAccent = ui::color(ui::Color::Accent, 0.6f);
 constexpr Vec4 kBoundsColor{kBoundsAccent.x, kBoundsAccent.y, kBoundsAccent.z, kBoundsAccent.w};
@@ -52,73 +48,6 @@ constexpr Vec4 kBoundsColor{kBoundsAccent.x, kBoundsAccent.y, kBoundsAccent.z, k
 constexpr float kAxesBoundsFraction = 0.25f;
 constexpr float kMinAxesLength = 0.25f;
 constexpr float kAxesLength = 0.1f;
-
-const json::Value::Object *componentsOf(const json::Value &definition) {
-  const json::Value *components = definition.find("components");
-  return components != nullptr ? std::get_if<json::Value::Object>(&components->data) : nullptr;
-}
-
-// Adds an empty "components" when there's none, so one can be added.
-json::Value::Object &componentsOf(json::Value &definition) {
-  if (!std::holds_alternative<json::Value::Object>(definition.data)) {
-    definition.data = json::Value::Object{};
-  }
-  json::Value *components = definition.find("components");
-  if (components == nullptr) {
-    auto &members = std::get<json::Value::Object>(definition.data);
-    members.push_back({.key = "components", .value = {json::Value::Object{}}});
-    components = &members.back().value;
-  }
-  if (!std::holds_alternative<json::Value::Object>(components->data)) {
-    components->data = json::Value::Object{};
-  }
-  return std::get<json::Value::Object>(components->data);
-}
-
-// The fields of a component that the definition exposes to maps.
-std::vector<std::string> exposedFields(const json::Value &definition, std::string_view component) {
-  std::vector<std::string> fields;
-  const json::Value *exposed = definition.find("exposed");
-  const json::Value *listed = exposed != nullptr ? exposed->find(component) : nullptr;
-  if (const auto *names = listed != nullptr ? std::get_if<json::Value::Array>(&listed->data) : nullptr) {
-    for (const json::Value &name : *names) {
-      if (const auto *text = std::get_if<std::string>(&name.data)) {
-        fields.push_back(*text);
-      }
-    }
-  }
-  return fields;
-}
-
-// Replaces the component's exposed fields, leaving out what's empty so a
-// definition that exposes nothing has no "exposed".
-void setExposedFields(json::Value &definition, std::string_view component, const std::vector<std::string> &fields) {
-  auto *members = std::get_if<json::Value::Object>(&definition.data);
-  if (members == nullptr) {
-    return;
-  }
-  json::Value *exposed = definition.find("exposed");
-  if (exposed == nullptr || !std::holds_alternative<json::Value::Object>(exposed->data)) {
-    if (fields.empty()) {
-      return;
-    }
-    std::erase_if(*members, [](const json::Value::Member &member) { return member.key == "exposed"; });
-    members->push_back({.key = "exposed", .value = {json::Value::Object{}}});
-    exposed = &members->back().value;
-  }
-  auto &components = std::get<json::Value::Object>(exposed->data);
-  std::erase_if(components, [&](const json::Value::Member &member) { return member.key == component; });
-  if (!fields.empty()) {
-    json::Value::Array names;
-    for (const std::string &field : fields) {
-      names.push_back({field});
-    }
-    components.push_back({.key = std::string(component), .value = {std::move(names)}});
-  }
-  if (components.empty()) {
-    std::erase_if(*members, [](const json::Value::Member &member) { return member.key == "exposed"; });
-  }
-}
 
 // "strafe::Transform" as "Transform". The file and tooltips keep the full name.
 std::string_view shortName(std::string_view name) {
@@ -147,11 +76,7 @@ void EntityView::load() {
   if (const std::optional<std::string> text = json::detail::readText(utils::contentPath(path_))) {
     definition_ = json::fromString<json::Value>(*text, path_);
   }
-  revision_ = saved_revision_ = ++next_revision_;
-  committed_ = {.definition = definition_.value_or(json::Value{}), .revision = revision_};
-  undo_.clear();
-  redo_.clear();
-
+  history_.reset(definition_.value_or(json::Value{}));
   buildPreview(true);
 }
 
@@ -164,7 +89,7 @@ bool EntityView::save() {
     log::error("{}: couldn't save the entity definition", path_);
     return false;
   }
-  saved_revision_ = revision_;
+  history_.saved();
   log::info("Saved {}", path_);
   return true;
 }
@@ -180,15 +105,7 @@ void EntityView::buildPreview(bool frame) {
   const ecs::Entity entity = preview_.create();
   preview_entity_ = entity;
   for (const json::Value::Member &member : *components) {
-    const ecs::ComponentDesc *component = Engine::components().find(member.key);
-    if (component == nullptr) {
-      continue;
-    }
-    const std::optional<std::string> text = json::toString(member.value);
-    json::detail::InputDocument document(path_ + ": " + member.key);
-    if (text && document.parse(*text)) {
-      component->read(document.root(), preview_.pool(*component).getOrAdd(entity));
-    }
+    readComponent(preview_, entity, member.key, member.value, path_);
   }
   // Without one, nothing would draw a MeshRenderer.
   if (preview_.tryGet<Transform>(entity) == nullptr) {
@@ -206,58 +123,48 @@ void EntityView::buildPreview(bool frame) {
 }
 
 void EntityView::edited(const InspectResult &result) {
-  if (result.changed) {
-    // One new revision per edit, however many frames it takes.
-    if (revision_ == committed_.revision) {
-      revision_ = ++next_revision_;
-    }
-    buildPreview();
+  if (!definition_) {
+    return;
   }
-  if (result.finished && definition_ && revision_ != committed_.revision) {
-    undo_.push_back(std::move(committed_));
-    committed_ = {.definition = *definition_, .revision = revision_};
-    redo_.clear();
+  history_.edited(*definition_, result.changed, result.finished);
+  if (result.changed) {
+    buildPreview();
   }
 }
 
 void EntityView::undo() {
-  if (undo_.empty() || !definition_) {
-    return;
+  if (definition_ && history_.undo(*definition_)) {
+    buildPreview();
   }
-  redo_.push_back(std::move(committed_));
-  committed_ = std::move(undo_.back());
-  undo_.pop_back();
-  definition_ = committed_.definition;
-  revision_ = committed_.revision;
-  buildPreview();
 }
 
 void EntityView::redo() {
-  if (redo_.empty() || !definition_) {
-    return;
+  if (definition_ && history_.redo(*definition_)) {
+    buildPreview();
   }
-  undo_.push_back(std::move(committed_));
-  committed_ = std::move(redo_.back());
-  redo_.pop_back();
-  definition_ = committed_.definition;
-  revision_ = committed_.revision;
-  buildPreview();
+}
+
+void EntityView::apply(DocumentAction action) {
+  switch (action) {
+  case DocumentAction::Undo:
+    undo();
+    break;
+  case DocumentAction::Redo:
+    redo();
+    break;
+  case DocumentAction::Save:
+    save();
+    break;
+  case DocumentAction::Reload:
+    load();
+    break;
+  case DocumentAction::None:
+    break;
+  }
 }
 
 void EntityView::drawPanels(const ImGuiWindowClass &window_class) {
-  // Only the selected view draws its panels, so these are its shortcuts alone.
-  // Focused text fields take Ctrl+Z first, for their own undo.
-  constexpr ImGuiInputFlags kGlobal = ImGuiInputFlags_RouteGlobal;
-  if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_S, kGlobal)) {
-    save();
-  }
-  if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Z, kGlobal)) {
-    undo();
-  }
-  if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z, kGlobal) ||
-      ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Y, kGlobal)) {
-    redo();
-  }
+  apply(documentShortcuts());
   drawComponents(window_class);
   drawViewport(window_class);
 }
@@ -311,55 +218,14 @@ void EntityView::drawGizmos() const {
 }
 
 void EntityView::drawToolbar() {
-  const ImVec2 start = ImGui::GetCursorPos();
-  const float right = start.x + ImGui::GetContentRegionAvail().x;
+  const float top = ImGui::GetCursorPosY();
   ui::heading(title(), path_);
-  const ImVec2 below = ImGui::GetCursorPos();
-
+  const float below = ImGui::GetCursorPosY();
   // The buttons go at the end of the title's line.
-  float width = 0.0f;
-  for (const char *icon : {ui::icon::kUndo, ui::icon::kRedo, ui::icon::kSave, ui::icon::kRefresh}) {
-    width += ui::iconButtonWidth(icon);
-  }
-  ImGui::SetCursorPos({std::max(start.x, right - width), start.y});
-  ImGui::BeginDisabled(undo_.empty());
-  if (ui::iconButton("undo", ui::icon::kUndo, "Undo (Ctrl+Z)")) {
-    undo();
-  }
-  ImGui::EndDisabled();
-  ImGui::SameLine(0.0f, 0.0f);
-  ImGui::BeginDisabled(redo_.empty());
-  if (ui::iconButton("redo", ui::icon::kRedo, "Redo (Ctrl+Shift+Z)")) {
-    redo();
-  }
-  ImGui::EndDisabled();
-  ImGui::SameLine(0.0f, 0.0f);
-  ImGui::BeginDisabled(!unsaved());
-  if (ui::iconButton("save", ui::icon::kSave, "Save (Ctrl+S)")) {
-    save();
-  }
-  ImGui::EndDisabled();
-  ImGui::SameLine(0.0f, 0.0f);
-  if (ui::iconButton("reload", ui::icon::kRefresh, "Read the file again")) {
-    if (unsaved()) {
-      ImGui::OpenPopup(kReloadPopup);
-    } else {
-      load();
-    }
-  }
-  if (ImGui::BeginPopup(kReloadPopup)) {
-    ImGui::TextUnformatted("Reading the file again loses the unsaved changes.");
-    if (ImGui::Button("Discard Changes")) {
-      load();
-      ImGui::CloseCurrentPopup();
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("Cancel")) {
-      ImGui::CloseCurrentPopup();
-    }
-    ImGui::EndPopup();
-  }
-  ImGui::SetCursorPos(below);
+  ImGui::SetCursorPosY(top);
+  apply(
+      documentButtons({.can_undo = history_.canUndo(), .can_redo = history_.canRedo(), .unsaved = history_.unsaved()}));
+  ImGui::SetCursorPosY(below);
 }
 
 void EntityView::drawComponents(const ImGuiWindowClass &window_class) {
