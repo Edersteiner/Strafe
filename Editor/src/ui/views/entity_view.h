@@ -54,6 +54,8 @@ private:
   void redo();
 
   void drawViewport(const ImGuiWindowClass &window_class);
+  // The preview's bounds and origin.
+  void drawGizmos() const;
   void drawComponents(const ImGuiWindowClass &window_class);
   void drawToolbar();
   void drawAddComponent(const Project &project, json::Value::Object &components);
@@ -76,6 +78,8 @@ private:
   std::vector<Snapshot> redo_;
 
   ecs::Registry preview_;
+  // The one entity in preview_, invalid while the file can't be read.
+  ecs::Entity preview_entity_;
   std::optional<renderer::MeshBounds> preview_bounds_;
   renderer::ViewId view_id_;
   OrbitCamera camera_;

@@ -53,14 +53,16 @@ struct FrameData {
   glm::vec3 light_direction{0.0f, -1.0f, 0.0f};
   glm::vec3 light_color{1.0f};
   glm::vec3 ambient{0.0f};
+  glm::vec2 viewport_size{0.0f};
 };
 
-static_assert(sizeof(FrameData) == 116);
+static_assert(sizeof(FrameData) == 124);
 static_assert(offsetof(FrameData, camera_position) == 64);
 static_assert(offsetof(FrameData, time) == 76);
 static_assert(offsetof(FrameData, light_direction) == 80);
 static_assert(offsetof(FrameData, light_color) == 92);
 static_assert(offsetof(FrameData, ambient) == 104);
+static_assert(offsetof(FrameData, viewport_size) == 116);
 
 // Each view's FrameData block starts 16 byte aligned.
 constexpr VkDeviceSize kFrameDataStride = (sizeof(FrameData) + 15) / 16 * 16;
@@ -110,6 +112,9 @@ bool Renderer::initialize(gfx::Device &device, gfx::Swapchain &swapchain, gfx::F
     return false;
   }
   meshes_.initialize(device, frame_ring, uploader_);
+  if (!gizmos_.initialize(device, frame_ring)) {
+    return false;
+  }
   if (!createPipelines()) {
     log::error("Failed to create the pipelines");
     return false;
@@ -124,6 +129,7 @@ void Renderer::shutdown() {
 
   materials_.shutdown();
   pipelines_.shutdown();
+  gizmos_.shutdown();
 
   meshes_.shutdown();
 
@@ -261,6 +267,17 @@ bool Renderer::createPipelines() {
 
   composite_shader_ = *composite;
 
+  const std::optional<gfx::ShaderId> gizmo_triangles = pipelines_.load("gizmos/triangles");
+  const std::optional<gfx::ShaderId> gizmo_lines = pipelines_.load("gizmos/lines");
+  const std::optional<gfx::ShaderId> gizmo_points = pipelines_.load("gizmos/points");
+  const std::optional<gfx::ShaderId> infinite_grid = pipelines_.load("gizmos/infinite_grid");
+  if (!gizmo_triangles || !gizmo_lines || !gizmo_points || !infinite_grid) {
+    log::error("Failed to load the gizmo shaders");
+    return false;
+  }
+  gizmo_shaders_ = {*gizmo_triangles, *gizmo_lines, *gizmo_points};
+  infinite_grid_shader_ = *infinite_grid;
+
   return true;
 }
 
@@ -304,6 +321,7 @@ void Renderer::beginFrame(float time) {
   frame_.draws = std::move(draws);
   frame_.views = std::move(views);
   frame_.time = time;
+  gizmos_.beginFrame(time);
 }
 
 void Renderer::render(const gfx::FrameContext &ctx) {
@@ -353,7 +371,8 @@ void Renderer::render(const gfx::FrameContext &ctx) {
         .time = desc.time,
         .light_direction = toGlm(desc.light.direction),
         .light_color = toGlm(desc.light.color),
-        .ambient = toGlm(desc.light.ambient)};
+        .ambient = toGlm(desc.light.ambient),
+        .viewport_size = {static_cast<float>(extent.width), static_cast<float>(extent.height)}};
     const VkDeviceSize offset = view_count * kFrameDataStride;
     gfx::writeBuffer(*device_, frame_buffer, std::as_bytes(std::span(&frame_data, 1)), offset);
 
@@ -365,6 +384,11 @@ void Renderer::render(const gfx::FrameContext &ctx) {
         .frame_data = frame_buffer.address + offset};
   }
   const std::span<const FrameView> views(frame_views.data(), view_count);
+  gizmos_.endFrame(ctx.frame_slot);
+  if (!views.empty()) {
+    const VkExtent2D extent = views_[views.front().view_index].target.extent;
+    gizmos_.setMainView(views.front().desc->camera, {.width = extent.width, .height = extent.height});
+  }
 
   materials_.upload(ctx.frame_slot);
   sortDraws(desc);
@@ -474,7 +498,40 @@ void Renderer::recordScene(
             .draw_id = draw_index});
     cmd.drawIndexed(mesh.index_count);
   }
+  recordGizmos(cmd, ctx, view);
   cmd.endRendering();
+}
+
+void Renderer::recordGizmos(gfx::CommandList &cmd, const gfx::FrameContext &ctx, const FrameView &view) {
+  // First, so the other gizmos draw over it.
+  if (gizmos_.hasInfiniteGrid()) {
+    bindShader(cmd, infinite_grid_shader_);
+    cmd.pushConstants(
+        PushConstants{.frame_data = view.frame_data, .material = gizmos_.infiniteGridParams(ctx.frame_slot)});
+    // Two triangles, made by the vertex shader.
+    cmd.draw(6);
+  }
+  for (const GizmoBatches::Batch &batch : gizmos_.batches()) {
+    bindShader(cmd, gizmo_shaders_[static_cast<size_t>(batch.primitive)]);
+    if (batch.on_top) {
+      cmd.setDepthMode(gfx::DepthMode::Off);
+    }
+    cmd.pushConstants(
+        PushConstants{
+            .frame_data = view.frame_data, .vertex_buffer = gizmos_.vertices(ctx.frame_slot, batch.first_vertex)});
+    switch (batch.primitive) {
+    case GizmoBatches::Primitive::Triangles:
+      cmd.draw(batch.vertex_count);
+      break;
+    // The shaders draw each segment and point as a quad of two triangles.
+    case GizmoBatches::Primitive::Lines:
+      cmd.draw(batch.vertex_count / 2 * 6);
+      break;
+    case GizmoBatches::Primitive::Points:
+      cmd.draw(batch.vertex_count * 6);
+      break;
+    }
+  }
 }
 
 void Renderer::recordComposite(gfx::CommandList &cmd, const gfx::FrameContext &ctx, std::span<const FrameView> views) {

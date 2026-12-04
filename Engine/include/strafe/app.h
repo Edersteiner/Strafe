@@ -10,6 +10,8 @@ struct AppConfig {
   int width = 1280;
   int height = 720;
   bool multi_window = false;
+  // Whether Gizmos start shown. The draw_gizmos console command changes it.
+  bool draw_gizmos = false;
   std::string app_id;
   std::string organization;
 };

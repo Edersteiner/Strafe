@@ -17,6 +17,7 @@
 #include "strafe/ecs/system.h"
 #include "strafe/engine.h"
 #include "strafe/game_data.h"
+#include "strafe/gizmos.h"
 #include "strafe/renderer.h"
 #include "strafe/resources.h"
 #include "strafe/ui/icons.h"
@@ -42,6 +43,13 @@ namespace strafe::editor {
 namespace {
 
 constexpr const char *kReloadPopup = "reload";
+
+constexpr ImVec4 kBoundsAccent = ui::color(ui::Color::Accent, 0.6f);
+constexpr Vec4 kBoundsColor{kBoundsAccent.x, kBoundsAccent.y, kBoundsAccent.z, kBoundsAccent.w};
+
+constexpr float kAxesBoundsFraction = 0.25f;
+constexpr float kMinAxesLength = 0.25f;
+constexpr float kAxesLength = 0.1f;
 
 const json::Value::Object *componentsOf(const json::Value &definition) {
   const json::Value *components = definition.find("components");
@@ -116,12 +124,14 @@ bool EntityView::save() {
 
 void EntityView::buildPreview(bool frame) {
   preview_.clear();
+  preview_entity_ = {};
   preview_bounds_ = std::nullopt;
   const json::Value::Object *components = definition_ ? componentsOf(std::as_const(*definition_)) : nullptr;
   if (components == nullptr) {
     return;
   }
   const ecs::Entity entity = preview_.create();
+  preview_entity_ = entity;
   for (const json::Value::Member &member : *components) {
     const ecs::ComponentDesc *component = Engine::components().find(member.key);
     if (component == nullptr) {
@@ -226,12 +236,31 @@ void EntityView::drawViewport(const ImGuiWindowClass &window_class) {
     camera_.handleInput();
     // The engine's render systems draw the preview, the same ones the game runs.
     Engine::systems().run(ecs::Stage::Render, preview_, ImGui::GetIO().DeltaTime);
+    drawGizmos();
     if (!preview_bounds_) {
       ImGui::SetCursorScreenPos({origin.x + 12.0f, origin.y + 10.0f});
       ui::textMuted(definition_ ? "Nothing in this definition that the engine draws" : "This file can't be read");
     }
   }
   ImGui::End();
+}
+
+void EntityView::drawGizmos() const {
+  Gizmos::infiniteGrid();
+  const Transform *transform = preview_entity_.valid() ? preview_.tryGet<Transform>(preview_entity_) : nullptr;
+  if (transform == nullptr) {
+    return;
+  }
+  if (preview_bounds_) {
+    const Vec3 size = preview_bounds_->size() * transform->scale;
+    const Transform box{
+        .position = transform->position + (transform->rotation * (preview_bounds_->center() * transform->scale)),
+        .rotation = transform->rotation,
+        .scale = transform->scale};
+    Gizmos::box(box, preview_bounds_->size() * 0.5f, {.color = kBoundsColor, .thickness = 1.5f});
+  }
+  // On top, since the origin is usually inside the mesh.
+  Gizmos::axes(*transform, kAxesLength, {.on_top = true});
 }
 
 void EntityView::drawToolbar() {

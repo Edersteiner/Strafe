@@ -7,6 +7,7 @@
 #include "strafe/ecs/registry.h"
 #include "strafe/ecs/system.h"
 #include "strafe/engine.h"
+#include "strafe/gizmos.h"
 #include "strafe/input.h"
 #include "strafe/resources.h"
 #include "strafe/world.h"
@@ -121,6 +122,11 @@ void debugView(std::optional<renderer::DebugView> view) {
 void perf(std::optional<bool> shown) {
   Engine::showPerfOverlay(shown.value_or(!Engine::perfOverlayShown()));
   Console::print("The performance overlay is {}", Engine::perfOverlayShown() ? "on" : "off");
+}
+
+void drawGizmos(std::optional<bool> shown) {
+  Gizmos::show(shown.value_or(!Gizmos::shown()));
+  Console::print("Gizmos are {}", Gizmos::shown() ? "shown" : "hidden");
 }
 
 void actions() {

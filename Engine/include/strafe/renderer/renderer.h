@@ -8,6 +8,7 @@
 #include "strafe/gfx/uploader.h"
 #include "strafe/renderer.h"
 #include "strafe/renderer/frame_desc.h"
+#include "strafe/renderer/gizmo_batches.h"
 #include "strafe/renderer/material.h"
 #include "strafe/renderer/mesh.h"
 #include "strafe/renderer/mesh_store.h"
@@ -88,6 +89,9 @@ public:
   // them into their regions of the swapchain image.
   void render(const gfx::FrameContext &ctx);
 
+  // What the Gizmos facade draws into.
+  GizmoBatches &gizmos() { return gizmos_; }
+
   void setDebugView(DebugView view) { debug_view_ = view; }
   DebugView debugView() const { return debug_view_; }
 
@@ -142,6 +146,8 @@ private:
   // render() records every barrier, the passes only record their draws.
   void recordScene(gfx::CommandList &cmd, const gfx::FrameContext &ctx, const FrameDesc &desc, const FrameView &view);
   void recordComposite(gfx::CommandList &cmd, const gfx::FrameContext &ctx, std::span<const FrameView> views);
+  // Into the view's scene pass, after its draws.
+  void recordGizmos(gfx::CommandList &cmd, const gfx::FrameContext &ctx, const FrameView &view);
   // Binds the bindless set with the frame's first pipeline, whichever pass
   // that is in.
   void bindShader(gfx::CommandList &cmd, gfx::ShaderId shader);
@@ -180,6 +186,11 @@ private:
   gfx::ShaderId wireframe_shader_;
   gfx::ShaderId normals_shader_;
   gfx::ShaderId drawid_shader_;
+
+  GizmoBatches gizmos_;
+  // By GizmoBatches::Primitive.
+  std::array<gfx::ShaderId, 3> gizmo_shaders_;
+  gfx::ShaderId infinite_grid_shader_;
 
   OverlayFn overlay_;
 };

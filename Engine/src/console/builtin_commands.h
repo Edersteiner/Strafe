@@ -46,6 +46,9 @@ template <> struct Argument<SystemName> {
 // Shows or hides frames per second and frame time, or toggles them.
 [[command]] void perf(std::optional<bool> shown);
 
+// Shows or hides the gizmos games and tools draw, or toggles them.
+[[command]] void drawGizmos(std::optional<bool> shown);
+
 // Lists the input actions and what they are bound to.
 [[command]] void actions();
 

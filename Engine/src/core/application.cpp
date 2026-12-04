@@ -7,6 +7,7 @@
 #include "strafe/core/log.h"
 #include "strafe/core/utils.h"
 #include "strafe/gfx/vk_check.h"
+#include "strafe/gizmos.h"
 #include "strafe/input.h"
 #include "strafe/renderer.h"
 #include "strafe/resources.h"
@@ -88,6 +89,7 @@ bool Application::initialize(const AppConfig &config) {
   }
 
   ui::initializeImgui(*this);
+  renderer_.gizmos().show(config.draw_gizmos);
 
   bindFacades();
   // Before onInit, so the game can change the engine's actions there.
@@ -151,6 +153,7 @@ bool Application::dumpReflection(const std::string &path, const AppConfig &confi
 void Application::bindFacades() {
   Console::manager_ = &console_;
   Engine::application_ = this;
+  Gizmos::batches_ = &renderer_.gizmos();
   Input::manager_ = &input_;
   Renderer::renderer_ = &renderer_;
   Resources::manager_ = &resources_;
@@ -161,6 +164,7 @@ void Application::bindFacades() {
 void Application::unbindFacades() {
   Console::manager_ = nullptr;
   Engine::application_ = nullptr;
+  Gizmos::batches_ = nullptr;
   Input::manager_ = nullptr;
   Renderer::renderer_ = nullptr;
   Resources::manager_ = nullptr;

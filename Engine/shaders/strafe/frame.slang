@@ -6,4 +6,6 @@ struct FrameData {
     float3 light_direction;
     float3 light_color;
     float3 ambient;
+    // The view's size in pixels.
+    float2 viewport_size;
 };
