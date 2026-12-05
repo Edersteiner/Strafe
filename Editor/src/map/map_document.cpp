@@ -3,7 +3,11 @@
 #include "strafe/core/json.h"
 #include "strafe/core/log.h"
 #include "strafe/core/utils.h"
+#include "strafe/resources.h"
 
+#include <algorithm>
+#include <filesystem>
+#include <format>
 #include <iterator>
 #include <optional>
 #include <string>
@@ -46,6 +50,20 @@ json::Value &memberOf(json::Value &object, std::string_view key, json::Value ini
 void setOverride(Placement &placement, std::string_view component, std::string_view field, json::Value value) {
   json::Value &values = memberOf(placement.overrides, component, {json::Value::Object{}});
   memberOf(values, field, {}) = std::move(value);
+}
+
+void setOverrides(Placement &placement, std::string_view component, json::Value values) {
+  const auto *members = std::get_if<json::Value::Object>(&values.data);
+  if (members == nullptr || !members->empty()) {
+    memberOf(placement.overrides, component, {}) = std::move(values);
+  } else if (auto *components = std::get_if<json::Value::Object>(&placement.overrides.data)) {
+    std::erase_if(*components, [&](const json::Value::Member &member) { return member.key == component; });
+  }
+}
+
+std::string brushLabel(const world::Brush &brush, size_t index) {
+  const std::string material = std::filesystem::path(Resources::path(brush.material)).stem().string();
+  return material.empty() ? std::format("Brush {}", index + 1) : std::format("Brush {} ({})", index + 1, material);
 }
 
 bool contains(const MapDocument &document, MapItem item) {

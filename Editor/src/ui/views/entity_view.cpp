@@ -49,12 +49,6 @@ constexpr float kAxesBoundsFraction = 0.25f;
 constexpr float kMinAxesLength = 0.25f;
 constexpr float kAxesLength = 0.1f;
 
-// "strafe::Transform" as "Transform". The file and tooltips keep the full name.
-std::string_view shortName(std::string_view name) {
-  const size_t colons = name.rfind("::");
-  return colons == std::string_view::npos ? name : name.substr(colons + 2);
-}
-
 std::string_view originNote(const gamedata::Component *component) {
   if (component == nullptr) {
     return "not in the game data";

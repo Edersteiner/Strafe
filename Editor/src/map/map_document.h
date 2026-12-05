@@ -1,5 +1,6 @@
 #pragma once
 
+#include "strafe/core/json.h"
 #include "strafe/core/json_value.h"
 #include "strafe/world/map.h"
 
@@ -43,6 +44,17 @@ struct MapItem {
 // Sets one field of a component in the placement's overrides, like
 // ("strafe::Transform", "position", [0, 2, -8]).
 void setOverride(Placement &placement, std::string_view component, std::string_view field, json::Value value);
+// Replaces every override of a component. An empty object removes them.
+void setOverrides(Placement &placement, std::string_view component, json::Value values);
+
+// "Brush 3 (stone)", after its material.
+std::string brushLabel(const world::Brush &brush, size_t index);
+
+// A value as JSON, the way the game writes it.
+template <typename T> json::Value jsonOf(const T &value) {
+  const std::optional<std::string> text = json::toString(value);
+  return text ? json::fromString<json::Value>(*text).value_or(json::Value{}) : json::Value{};
+}
 
 // Logs why when the file can't be read.
 std::optional<MapDocument> loadMapDocument(std::string_view path);

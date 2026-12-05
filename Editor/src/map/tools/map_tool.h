@@ -1,0 +1,39 @@
+#pragma once
+
+#include "strafe/core/types/ray.h"
+
+namespace strafe::editor {
+
+class MapEditContext;
+
+// The viewport as tools see it this frame.
+struct ViewportInput {
+  // Through the cursor.
+  Ray ray;
+  // The cursor is over the viewport, and the camera isn't flying.
+  bool hovered = false;
+  // The left button was pressed in the viewport this frame.
+  bool clicked = false;
+};
+
+// One of the map view's tools, picked from its toolbar. The active tool
+// handles the viewport's clicks and drags, and its settings start the tool
+// settings bar.
+class MapTool {
+public:
+  virtual ~MapTool() = default;
+
+  virtual const char *icon() const = 0;
+  // Also the toolbar button's tooltip.
+  virtual const char *name() const = 0;
+
+  // Whether drawSettings draws anything, so a separator goes after it.
+  virtual bool hasSettings() const { return false; }
+  // On one line in the tool settings bar.
+  virtual void drawSettings(MapEditContext & /*context*/) {}
+
+  // After the scene is drawn, for the tool's handles, gizmos and clicks.
+  virtual void updateViewport(MapEditContext &context, const ViewportInput &input) = 0;
+};
+
+} // namespace strafe::editor

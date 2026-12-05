@@ -25,6 +25,14 @@ const json::Value::Object *componentsOf(const json::Value &definition);
 // Adds an empty "components" when there's none, so one can be added.
 json::Value::Object &componentsOf(json::Value &definition);
 
+// "strafe::Transform" as "Transform", for headers that have the full name in
+// a tooltip.
+std::string_view shortName(std::string_view component);
+
+// Over's members replace under's, and records merge member by member, the way
+// a definition's values go over a component's defaults.
+json::Value overlay(const json::Value &under, const json::Value &over);
+
 // Transform, whose fields maps can always change, since placing an entity is
 // what a map is for.
 bool alwaysExposed(std::string_view component);

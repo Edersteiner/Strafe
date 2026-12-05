@@ -228,9 +228,15 @@ InspectResult editRotation(Value &value) {
       angles[i] = storage.GetFloat(angle_ids[i]);
     }
   } else {
-    const std::array<float, 4> q = floatsOf<4>(value, {0.0f, 0.0f, 0.0f, 1.0f});
-    const Vec3 euler = toEuler(Quat(q[0], q[1], q[2], q[3]));
-    angles = {degrees(euler.x), degrees(euler.y), degrees(euler.z)};
+    // Three numbers are already angles in degrees, which is easier to write by hand.
+    const auto *elements = std::get_if<Value::Array>(&value.data);
+    if (elements != nullptr && elements->size() == 3) {
+      angles = floatsOf<3>(value);
+    } else {
+      const std::array<float, 4> q = floatsOf<4>(value, {0.0f, 0.0f, 0.0f, 1.0f});
+      const Vec3 euler = toEuler(Quat(q[0], q[1], q[2], q[3]));
+      angles = {degrees(euler.x), degrees(euler.y), degrees(euler.z)};
+    }
     // Rounding error that would show as -0.0.
     for (float &angle : angles) {
       if (std::abs(angle) < 1e-3f) {
@@ -488,14 +494,22 @@ void eraseMember(Value &record, std::string_view key) {
   }
 }
 
+bool listed(const std::vector<std::string> *names, std::string_view name) {
+  return names == nullptr || std::ranges::find(*names, name) != names->end();
+}
+
 // One row per field. With a base, a field value leaves out shows the base's,
 // and a record field holds only the fields set inside it, like value does.
+// Exposure and exposed_only are InspectOptions', for the top level only.
 // NOLINTNEXTLINE(misc-no-recursion): see valueRows.
 InspectResult recordRows(
     const Context &context, const gamedata::Type &type, Value &value, const Value *base,
-    const Exposure *exposure = nullptr) {
+    const Exposure *exposure = nullptr, const std::vector<std::string> *exposed_only = nullptr) {
   InspectResult result;
   for (const gamedata::Field &field : type.fields) {
+    if (!listed(exposed_only, field.name)) {
+      continue;
+    }
     ImGui::PushID(field.name.c_str());
     const Value *own = value.find(field.name);
     const Value *inherited = base != nullptr ? base->find(field.name) : nullptr;
@@ -555,17 +569,19 @@ InspectResult recordRows(
     ImGui::PopID();
   }
 
-  // Members the type doesn't have, such as a field since renamed. The game
-  // fails to read them, so they can only be removed.
+  // Members the type doesn't have, such as a field since renamed, which the
+  // game fails to read. Or ones left out of exposed_only, which it ignores. Either
+  // way they can only be removed.
   if (const auto *members = std::get_if<Value::Object>(&value.data)) {
     std::optional<std::string> removed;
     for (const Value::Member &member : *members) {
-      if (std::ranges::find(type.fields, member.key, &gamedata::Field::name) != type.fields.end()) {
+      const bool known = std::ranges::find(type.fields, member.key, &gamedata::Field::name) != type.fields.end();
+      if (known && listed(exposed_only, member.key)) {
         continue;
       }
       ImGui::PushID(member.key.c_str());
       bool remove = false;
-      const std::string help = "Not a field of " + type.name;
+      const std::string help = known ? "Not exposed, so the game ignores it" : "Not a field of " + type.name;
       const Label label{
           .text = member.key, .help = help, .unknown = true, .button = ui::icon::kTrash, .button_tooltip = "Remove"};
       beginRow(label, false, &remove);
@@ -733,7 +749,7 @@ InspectResult inspect(
     ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 0.4f);
     ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch, 0.6f);
     if (record) {
-      result = recordRows(context, *type, value, options.base, options.exposure);
+      result = recordRows(context, *type, value, options.base, options.exposure, options.exposed_only);
     } else {
       bool unused = false;
       result = valueRows(context, Label{.text = id}, type_name, value, nullptr, &unused);

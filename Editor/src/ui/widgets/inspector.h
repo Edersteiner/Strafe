@@ -37,6 +37,10 @@ struct InspectOptions {
   bool read_only = false;
   // Only for a record. Null hides the toggles.
   const Exposure *exposure = nullptr;
+  // Only for a record: the only fields that show, the ones a definition
+  // exposes to maps. Others set in the value show as errors that can be
+  // removed, since the game ignores them. Null shows every field.
+  const std::vector<std::string> *exposed_only = nullptr;
 };
 
 // Edits value as the type named type_name in game_data.types, one row per

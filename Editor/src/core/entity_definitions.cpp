@@ -52,6 +52,31 @@ json::Value::Object &componentsOf(json::Value &definition) {
   return std::get<json::Value::Object>(components->data);
 }
 
+std::string_view shortName(std::string_view component) {
+  const size_t colons = component.rfind("::");
+  return colons == std::string_view::npos ? component : component.substr(colons + 2);
+}
+
+// Values nest as deep as their types do, which the game's own code bounds.
+// NOLINTNEXTLINE(misc-no-recursion)
+json::Value overlay(const json::Value &under, const json::Value &over) {
+  const auto *under_members = std::get_if<json::Value::Object>(&under.data);
+  const auto *over_members = std::get_if<json::Value::Object>(&over.data);
+  if (under_members == nullptr || over_members == nullptr) {
+    return over;
+  }
+  json::Value result = under;
+  auto &members = std::get<json::Value::Object>(result.data);
+  for (const json::Value::Member &member : *over_members) {
+    if (json::Value *existing = result.find(member.key)) {
+      *existing = overlay(*existing, member.value);
+    } else {
+      members.push_back(member);
+    }
+  }
+  return result;
+}
+
 bool alwaysExposed(std::string_view component) { return component == ecs::componentName<Transform>(); }
 
 std::vector<std::string> exposedFields(const json::Value &definition, std::string_view component) {

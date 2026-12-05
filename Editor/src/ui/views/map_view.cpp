@@ -2,16 +2,14 @@
 
 #include "core/project.h"
 #include "editor_app.h"
+#include "map/map_inspector.h"
+#include "map/tools/select_tool.h"
 
-#include "strafe/core/json.h"
-#include "strafe/core/log.h"
 #include "strafe/core/math.h"
 #include "strafe/core/types/transform.h"
 #include "strafe/core/types/vec3.h"
 #include "strafe/core/types/vec4.h"
-#include "strafe/ecs/pool.h"
 #include "strafe/gizmos.h"
-#include "strafe/resources.h"
 #include "strafe/ui/icons.h"
 #include "strafe/ui/theme.h"
 #include "strafe/ui/widgets/buttons.h"
@@ -21,11 +19,9 @@
 
 #include <imgui.h>
 #include <imgui_internal.h>
-#include <imgui_stdlib.h>
 
 #include <algorithm>
 #include <array>
-#include <cfloat>
 #include <cmath>
 #include <filesystem>
 #include <format>
@@ -46,13 +42,7 @@ constexpr Vec4 kMarkerColor{1.0f, 1.0f, 1.0f, 0.5f};
 
 constexpr std::array kGridSizes{0.125f, 0.25f, 0.5f, 1.0f, 2.0f, 4.0f, 8.0f, 16.0f};
 
-// How often to look for definition files saved since the scene was spawned.
-constexpr double kDefinitionCheckSeconds = 1.0;
-
 constexpr float kToolbarWidth = 44.0f;
-
-constexpr float kRotationSnap = radians(15.0f);
-constexpr float kScaleSnap = 0.25f;
 
 struct HandleModeButton {
   HandleMode mode;
@@ -77,17 +67,6 @@ bool toggleIconButton(const char *id, const char *icon, const char *tooltip, boo
     ImGui::PopStyleColor();
   }
   return clicked;
-}
-
-// A value as JSON, the way the game writes it.
-template <typename T> json::Value jsonOf(const T &value) {
-  const std::optional<std::string> text = json::toString(value);
-  return text ? json::fromString<json::Value>(*text).value_or(json::Value{}) : json::Value{};
-}
-
-std::string brushLabel(const world::Brush &brush, size_t index) {
-  const std::string material = std::filesystem::path(Resources::path(brush.material)).stem().string();
-  return material.empty() ? std::format("Brush {}", index + 1) : std::format("Brush {} ({})", index + 1, material);
 }
 
 // A dock node that holds one window and can't be tabbed, like a toolbar.
@@ -116,112 +95,31 @@ void lockBar(ImGuiAxis axis, float thickness) {
 } // namespace
 
 MapView::MapView(EditorApp &app, std::string path)
-    : app_(app), path_(std::move(path)), key_(keyOf(path_)), view_id_{ImHashStr(key_.c_str())} {
-  load();
+    : app_(app), key_(keyOf(path)), context_(std::move(path)), view_id_{ImHashStr(key_.c_str())} {
+  tools_.push_back(std::make_unique<SelectTool>());
+  tool_ = tools_.front().get();
   frameSelected();
 }
 
-std::string MapView::title() const { return std::filesystem::path(path_).filename().string(); }
-
-void MapView::load() {
-  document_ = loadMapDocument(path_);
-  history_.reset(document_.value_or(MapDocument{}));
-  selection_ = std::nullopt;
-  scene_stale_ = true;
-}
-
-bool MapView::save() {
-  if (!document_ || !saveMapDocument(path_, *document_)) {
-    return false;
-  }
-  history_.saved();
-  log::info("Saved {}", path_);
-  return true;
-}
-
-void MapView::edited(bool changed, bool finished) {
-  if (document_) {
-    history_.edited(*document_, changed, finished);
-  }
-  scene_stale_ = scene_stale_ || changed;
-}
-
-void MapView::apply(DocumentAction action) {
-  switch (action) {
-  case DocumentAction::Undo:
-    scene_stale_ = document_ && history_.undo(*document_);
-    break;
-  case DocumentAction::Redo:
-    scene_stale_ = document_ && history_.redo(*document_);
-    break;
-  case DocumentAction::Save:
-    save();
-    break;
-  case DocumentAction::Reload:
-    load();
-    break;
-  case DocumentAction::None:
-    break;
-  }
-  if (selection_ && (!document_ || !contains(*document_, *selection_))) {
-    selection_ = std::nullopt;
-  }
-}
-
-void MapView::updateScene() {
-  const std::optional<Project> &project = app_.project();
-  if (!document_ || !project) {
-    return;
-  }
-  const double now = ImGui::GetTime();
-  if (now >= next_definition_check_) {
-    next_definition_check_ = now + kDefinitionCheckSeconds;
-    scene_stale_ = definitions_.forgetChanged() || scene_stale_;
-  }
-  if (scene_stale_) {
-    scene_.rebuild(*document_, definitions_, *project);
-    scene_stale_ = false;
-    scene_built_ = true;
-  }
-}
-
-void MapView::removeSelected() {
-  if (!document_ || !selection_) {
-    return;
-  }
-  remove(*document_, *selection_);
-  selection_ = std::nullopt;
-  edited(true, true);
-}
-
-std::optional<OrientedBox> MapView::boundsOf(MapItem item) const {
-  if (!document_ || !contains(*document_, item)) {
-    return std::nullopt;
-  }
-  if (item.kind == MapItem::Kind::Entity) {
-    return scene_built_ ? scene_.bounds(item.index) : std::nullopt;
-  }
-  const world::Brush &brush = document_->brushes[item.index];
-  return OrientedBox{
-      .transform = {.position = (brush.min + brush.max) * 0.5f}, .half_size = (brush.max - brush.min) * 0.5f};
-}
+std::string MapView::title() const { return std::filesystem::path(context_.path()).filename().string(); }
 
 void MapView::frameSelected() {
-  if (!document_) {
+  const MapDocument *document = context_.document();
+  if (document == nullptr) {
     return;
   }
-  if (selection_) {
-    if (const std::optional<OrientedBox> box = boundsOf(*selection_)) {
+  if (const std::optional<MapItem> &selection = context_.selection()) {
+    if (const std::optional<OrientedBox> box = context_.boundsOf(*selection)) {
       camera_.frame(box->transform.position, length(box->half_size * box->transform.scale));
     }
     return;
   }
-  if (document_->brushes.empty()) {
+  if (document->brushes.empty()) {
     return;
   }
-  Vec3 min = document_->brushes.front().min;
-  Vec3 max = document_->brushes.front().max;
-  for (const world::Brush &brush : document_->brushes) {
+  Vec3 min = document->brushes.front().min;
+  Vec3 max = document->brushes.front().max;
+  for (const world::Brush &brush : document->brushes) {
     min = {std::min(min.x, brush.min.x), std::min(min.y, brush.min.y), std::min(min.z, brush.min.z)};
     max = {std::max(max.x, brush.max.x), std::max(max.y, brush.max.y), std::max(max.z, brush.max.z)};
   }
@@ -229,11 +127,13 @@ void MapView::frameSelected() {
 }
 
 void MapView::drawPanels(const ImGuiWindowClass &window_class) {
-  apply(documentShortcuts());
+  context_.apply(documentShortcuts());
   drawToolSettings(window_class);
   // After every undo and redo, so the panels below draw the scene that
   // matches the document. Their own edits show from the next frame.
-  updateScene();
+  if (const std::optional<Project> &project = app_.project()) {
+    context_.updateScene(*project);
+  }
   drawTools(window_class);
   drawOutliner(window_class);
   drawInspector(window_class);
@@ -264,8 +164,17 @@ void MapView::buildDefaultLayout(ImGuiID dockspace) {
 }
 
 void MapView::drawTools(const ImGuiWindowClass &window_class) {
-  beginPanel("Tools", window_class);
+  const bool visible = beginPanel("Tools", window_class);
   lockBar(ImGuiAxis_X, kToolbarWidth);
+  if (visible) {
+    for (const std::unique_ptr<MapTool> &tool : tools_) {
+      // Centered, since the bar is a fixed width that isn't the button's.
+      ImGui::SetCursorPosX(std::round((ImGui::GetWindowWidth() - ui::iconButtonWidth(tool->icon())) * 0.5f));
+      if (toggleIconButton(tool->name(), tool->icon(), tool->name(), tool.get() == tool_)) {
+        tool_ = tool.get();
+      }
+    }
+  }
   ImGui::End();
 }
 
@@ -276,9 +185,17 @@ void MapView::drawToolSettings(const ImGuiWindowClass &window_class) {
     ImGui::End();
     return;
   }
+  if (tool_->hasSettings()) {
+    tool_->drawSettings(context_);
+    ImGui::SameLine();
+    ImGui::SeparatorEx(ImGuiSeparatorFlags_Vertical);
+    ImGui::SameLine();
+  }
+
+  MapSettings &settings = context_.settings();
   for (const HandleModeButton &button : kHandleModes) {
-    if (toggleIconButton(button.tooltip, button.icon, button.tooltip, handle_mode_ == button.mode)) {
-      handle_mode_ = button.mode;
+    if (toggleIconButton(button.tooltip, button.icon, button.tooltip, settings.handle_mode == button.mode)) {
+      settings.handle_mode = button.mode;
     }
     ImGui::SameLine(0.0f, 0.0f);
   }
@@ -287,12 +204,12 @@ void MapView::drawToolSettings(const ImGuiWindowClass &window_class) {
   ui::textMuted("Grid");
   ImGui::SameLine();
   ImGui::SetNextItemWidth(ImGui::GetFontSize() * 5.0f);
-  const std::string current = std::format("{:g}", grid_size_);
+  const std::string current = std::format("{:g}", settings.grid_size);
   if (ImGui::BeginCombo("##grid", current.c_str())) {
     for (const float size : kGridSizes) {
       const std::string label = std::format("{:g}", size);
-      if (ImGui::Selectable(label.c_str(), size == grid_size_)) {
-        grid_size_ = size;
+      if (ImGui::Selectable(label.c_str(), size == settings.grid_size)) {
+        settings.grid_size = size;
       }
     }
     ImGui::EndCombo();
@@ -300,8 +217,7 @@ void MapView::drawToolSettings(const ImGuiWindowClass &window_class) {
   ImGui::SetItemTooltip("The grid's cell size, in units");
 
   ImGui::SameLine();
-  apply(
-      documentButtons({.can_undo = history_.canUndo(), .can_redo = history_.canRedo(), .unsaved = history_.unsaved()}));
+  context_.apply(documentButtons(context_.documentState()));
   ImGui::End();
 }
 
@@ -319,37 +235,48 @@ void MapView::drawViewport(const ImGuiWindowClass &window_class) {
   ui::sceneView("view", {.id = view_id_, .camera = camera}, size);
   const bool hovered = ImGui::IsItemHovered();
   const bool active = ImGui::IsItemActive();
+  const bool clicked = ImGui::IsItemClicked(ImGuiMouseButton_Left);
   camera_.handleInput();
+  const bool flying = camera_.flying();
   const ImVec2 mouse = ImGui::GetMousePos();
+  const Vec2 view_size{size.x, size.y};
+  const Vec2 cursor{mouse.x - origin.x, mouse.y - origin.y};
   Gizmos::setHandleInput(
       {.camera = camera,
-       .view_size = {size.x, size.y},
-       .cursor = {mouse.x - origin.x, mouse.y - origin.y},
-       .hovered = hovered && !camera_.flying(),
+       .view_size = view_size,
+       .cursor = cursor,
+       .hovered = hovered && !flying,
        .pressed = active && ImGui::IsMouseDown(ImGuiMouseButton_Left)});
-  if (document_) {
-    scene_.draw(*document_);
+  if (context_.document() != nullptr) {
+    context_.drawScene();
     drawGizmos();
-    drawHandles();
+    tool_->updateViewport(
+        context_,
+        {.ray = renderer::pixelRay(camera, view_size, cursor),
+         .hovered = hovered && !flying,
+         .clicked = clicked && !flying});
   }
 
   // The fly camera has the keys while it flies.
-  if (!camera_.flying() && hovered) {
+  if (!flying && hovered) {
     if (ImGui::IsKeyPressed(ImGuiKey_F, false)) {
       frameSelected();
     }
     for (const HandleModeButton &button : kHandleModes) {
       if (ImGui::IsKeyPressed(button.key, false)) {
-        handle_mode_ = button.mode;
+        context_.settings().handle_mode = button.mode;
       }
     }
   }
   if (ImGui::Shortcut(ImGuiKey_Delete)) {
-    removeSelected();
+    context_.removeSelected();
+  }
+  if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_D)) {
+    context_.duplicateSelected();
   }
 
   ImGui::SetCursorScreenPos({origin.x + 12.0f, origin.y + 10.0f});
-  if (!document_) {
+  if (context_.document() == nullptr) {
     ui::textMuted("This file can't be read, see the editor log");
   } else {
     ImGui::SetCursorScreenPos({origin.x + 12.0f, origin.y + size.y - ImGui::GetTextLineHeight() - 10.0f});
@@ -359,56 +286,29 @@ void MapView::drawViewport(const ImGuiWindowClass &window_class) {
 }
 
 void MapView::drawGizmos() const {
-  Gizmos::infiniteGrid({.cell_size = grid_size_});
-  if (!document_ || !scene_built_) {
+  Gizmos::infiniteGrid({.cell_size = context_.settings().grid_size});
+  const MapDocument *document = context_.document();
+  if (document == nullptr || !context_.sceneBuilt()) {
     return;
   }
-  for (size_t index = 0; index < document_->entities.size(); ++index) {
+  const MapScene &scene = context_.scene();
+  const std::optional<MapItem> &selection = context_.selection();
+  for (size_t index = 0; index < document->entities.size(); ++index) {
     const MapItem item{.kind = MapItem::Kind::Entity, .index = index};
-    if (item == selection_) {
+    if (item == selection) {
       continue;
     }
     // Entities without a mesh would be invisible without their box.
-    const std::optional<OrientedBox> box = scene_.bounds(index);
-    if (box && !scene_.hasMesh(index)) {
+    const std::optional<OrientedBox> box = scene.bounds(index);
+    if (box && !scene.hasMesh(index)) {
       Gizmos::box(box->transform, box->half_size, {.color = kMarkerColor, .thickness = 1.5f});
     }
   }
-  if (selection_) {
-    if (const std::optional<OrientedBox> box = boundsOf(*selection_)) {
+  if (selection) {
+    if (const std::optional<OrientedBox> box = context_.boundsOf(*selection)) {
       Gizmos::box(box->transform, box->half_size, {.color = kSelectedColor, .thickness = 2.0f});
     }
   }
-}
-
-void MapView::drawHandles() {
-  if (!document_ || !selection_ || selection_->kind != MapItem::Kind::Entity) {
-    return;
-  }
-  const Transform *placed = scene_.transform(selection_->index);
-  if (placed == nullptr) {
-    return;
-  }
-  Transform transform = *placed;
-  const HandleResult result = Gizmos::transformHandle(
-      "selection", transform, handle_mode_, false,
-      {.translation = grid_size_, .rotation = kRotationSnap, .scale = kScaleSnap});
-  if (result.changed) {
-    Placement &placement = document_->entities[selection_->index];
-    const std::string_view component = ecs::componentName<Transform>();
-    switch (handle_mode_) {
-    case HandleMode::Translate:
-      setOverride(placement, component, "position", jsonOf(transform.position));
-      break;
-    case HandleMode::Rotate:
-      setOverride(placement, component, "rotation", jsonOf(transform.rotation));
-      break;
-    case HandleMode::Scale:
-      setOverride(placement, component, "scale", jsonOf(transform.scale));
-      break;
-    }
-  }
-  edited(result.changed, result.finished);
 }
 
 void MapView::drawOutliner(const ImGuiWindowClass &window_class) {
@@ -416,19 +316,25 @@ void MapView::drawOutliner(const ImGuiWindowClass &window_class) {
     ImGui::End();
     return;
   }
-  if (!document_) {
+  if (context_.document() == nullptr) {
     ui::textMuted("This file can't be read, see the editor log");
     ImGui::End();
     return;
   }
-  const MapDocument &document = *document_;
+  const MapDocument &document = *context_.document();
+  const MapScene &scene = context_.scene();
+  const std::optional<MapItem> &selection = context_.selection();
 
   // Acted on after the rows, which read the document.
   std::optional<MapItem> clicked;
   std::optional<MapItem> framed;
   std::optional<MapItem> removed;
-  if (selection_ && ImGui::Shortcut(ImGuiKey_Delete)) {
-    removed = selection_;
+  std::optional<MapItem> duplicated;
+  if (selection && ImGui::Shortcut(ImGuiKey_Delete)) {
+    removed = selection;
+  }
+  if (selection && ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_D)) {
+    duplicated = selection;
   }
   const auto row = [&](MapItem item, const ui::TreeRow &tree_row) {
     ImGui::PushID(static_cast<int>(item.index));
@@ -439,6 +345,9 @@ void MapView::drawOutliner(const ImGuiWindowClass &window_class) {
       framed = item;
     }
     if (ImGui::BeginPopupContextItem("menu")) {
+      if (ImGui::MenuItem("Duplicate", "Ctrl+D")) {
+        duplicated = item;
+      }
       if (ImGui::MenuItem("Delete", "Del")) {
         removed = item;
       }
@@ -461,7 +370,7 @@ void MapView::drawOutliner(const ImGuiWindowClass &window_class) {
       const MapItem item{.kind = MapItem::Kind::Brush, .index = index};
       const std::string label = brushLabel(document.brushes[index], index);
       row(item,
-          {.label = label, .icon = ui::icon::kBrush, .icon_color = ui::Color::Warning, .selected = item == selection_});
+          {.label = label, .icon = ui::icon::kBrush, .icon_color = ui::Color::Warning, .selected = item == selection});
     }
     ui::treePop();
   }
@@ -475,17 +384,17 @@ void MapView::drawOutliner(const ImGuiWindowClass &window_class) {
        .icon_color = ui::Color::Accent,
        .has_children = true,
        .default_open = true});
-  if (entity_group.open && scene_built_) {
+  if (entity_group.open && context_.sceneBuilt()) {
     for (size_t index = 0; index < document.entities.size(); ++index) {
       const MapItem item{.kind = MapItem::Kind::Entity, .index = index};
       ui::Color color = ui::Color::AccentBright;
-      if (!scene_.valid(index)) {
+      if (!scene.valid(index)) {
         color = ui::Color::Error;
-      } else if (scene_.transform(index) == nullptr) {
+      } else if (scene.transform(index) == nullptr) {
         color = ui::Color::TextMuted;
       }
       row(item,
-          {.label = scene_.name(index), .icon = ui::icon::kCube, .icon_color = color, .selected = item == selection_});
+          {.label = scene.name(index), .icon = ui::icon::kCube, .icon_color = color, .selected = item == selection});
     }
   }
   if (entity_group.open) {
@@ -493,45 +402,27 @@ void MapView::drawOutliner(const ImGuiWindowClass &window_class) {
   }
 
   if (removed) {
-    select(removed);
-    removeSelected();
+    context_.select(removed);
+    context_.removeSelected();
+  }
+  if (duplicated) {
+    context_.select(duplicated);
+    context_.duplicateSelected();
   }
   if (clicked) {
-    select(clicked);
+    context_.select(clicked);
   }
   if (framed) {
-    select(framed);
+    context_.select(framed);
     frameSelected();
   }
   ImGui::End();
 }
 
 void MapView::drawInspector(const ImGuiWindowClass &window_class) {
-  if (!beginPanel("Inspector", window_class)) {
-    ImGui::End();
-    return;
-  }
-  if (!document_) {
-    ImGui::End();
-    return;
-  }
-  MapDocument &document = *document_;
-  if (!selection_) {
-    ui::heading(title(), path_);
-    ImGui::Spacing();
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Name");
-    ImGui::SameLine();
-    ImGui::SetNextItemWidth(-FLT_MIN);
-    const bool changed = ImGui::InputText("##name", &document.name);
-    edited(changed, ImGui::IsItemDeactivatedAfterEdit());
-  } else if (selection_->kind == MapItem::Kind::Brush) {
-    ui::heading(brushLabel(document.brushes[selection_->index], selection_->index));
-  } else {
-    const size_t index = selection_->index;
-    ui::heading(scene_built_ ? scene_.name(index) : "", document.entities[index].entity);
-    if (scene_built_ && scene_.valid(index) && scene_.transform(index) == nullptr) {
-      ui::textHelp("It has no Transform, so it has no position. It's still part of the map.");
+  if (beginPanel("Inspector", window_class)) {
+    if (const std::optional<Project> &project = app_.project()) {
+      drawMapInspector(context_, *project);
     }
   }
   ImGui::End();
