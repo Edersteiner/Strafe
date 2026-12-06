@@ -18,8 +18,11 @@ inline constexpr const char *kFile = "\xEE\x88\xB0";
 inline constexpr const char *kFileText = "\xEE\x88\xBA";
 // A texture. Phosphor "image", U+E2CA.
 inline constexpr const char *kImage = "\xEE\x8B\x8A";
-// An entity. Phosphor "cube", U+E1DA.
-inline constexpr const char *kCube = "\xEE\x87\x9A";
+// An entity or an entity definition, put together from components. Phosphor
+// "puzzle-piece", U+E596.
+inline constexpr const char *kEntity = "\xEE\x96\x96";
+// Placing something at a spot. Phosphor "map-pin", U+E316.
+inline constexpr const char *kPlace = "\xEE\x8C\x96";
 // A mesh. Phosphor "cube-transparent", U+EC7C.
 inline constexpr const char *kMesh = "\xEE\xB1\xBC";
 // A map. Phosphor "map-trifold", U+E31A.

@@ -22,7 +22,7 @@ constexpr float kScaleSnap = 0.25f;
 
 const char *SelectTool::icon() const { return ui::icon::kSelect; }
 
-void SelectTool::updateViewport(MapEditContext &context, const ViewportInput &input) {
+void SelectTool::updateViewport(MapEditContext &context, const Project & /*project*/, const ViewportInput &input) {
   MapDocument *document = context.document();
   if (document == nullptr) {
     return;

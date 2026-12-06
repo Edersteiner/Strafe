@@ -1,7 +1,9 @@
 #pragma once
 
 #include <filesystem>
+#include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace strafe::editor {
@@ -30,5 +32,10 @@ std::vector<FolderEntry> listFolder(const std::filesystem::path &folder);
 // Every folder under root, without hidden ones (a leading dot, like .strafe)
 // or symlinks, which could loop. Folders that can't be read are left empty.
 Folder scanFolders(const std::filesystem::path &root, std::string name);
+
+// Files under the content root with one of the extensions, like ".entity",
+// as sorted paths relative to it. Hidden folders and build/ are left out,
+// since games don't load from them.
+std::vector<std::string> findFiles(std::span<const std::string_view> extensions);
 
 } // namespace strafe::editor

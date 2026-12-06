@@ -5,6 +5,7 @@
 namespace strafe::editor {
 
 class MapEditContext;
+struct Project;
 
 // The viewport as tools see it this frame.
 struct ViewportInput {
@@ -30,10 +31,10 @@ public:
   // Whether drawSettings draws anything, so a separator goes after it.
   virtual bool hasSettings() const { return false; }
   // On one line in the tool settings bar.
-  virtual void drawSettings(MapEditContext & /*context*/) {}
+  virtual void drawSettings(MapEditContext & /*context*/, const Project & /*project*/) {}
 
   // After the scene is drawn, for the tool's handles, gizmos and clicks.
-  virtual void updateViewport(MapEditContext &context, const ViewportInput &input) = 0;
+  virtual void updateViewport(MapEditContext &context, const Project &project, const ViewportInput &input) = 0;
 };
 
 } // namespace strafe::editor

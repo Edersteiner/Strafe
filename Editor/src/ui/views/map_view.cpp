@@ -3,6 +3,7 @@
 #include "core/project.h"
 #include "editor_app.h"
 #include "map/map_inspector.h"
+#include "map/tools/entity_tool.h"
 #include "map/tools/select_tool.h"
 
 #include "strafe/core/math.h"
@@ -97,6 +98,7 @@ void lockBar(ImGuiAxis axis, float thickness) {
 MapView::MapView(EditorApp &app, std::string path)
     : app_(app), key_(keyOf(path)), context_(std::move(path)), view_id_{ImHashStr(key_.c_str())} {
   tools_.push_back(std::make_unique<SelectTool>());
+  tools_.push_back(std::make_unique<EntityTool>());
   tool_ = tools_.front().get();
   frameSelected();
 }
@@ -185,8 +187,9 @@ void MapView::drawToolSettings(const ImGuiWindowClass &window_class) {
     ImGui::End();
     return;
   }
-  if (tool_->hasSettings()) {
-    tool_->drawSettings(context_);
+  const std::optional<Project> &project = app_.project();
+  if (project && tool_->hasSettings()) {
+    tool_->drawSettings(context_, *project);
     ImGui::SameLine();
     ImGui::SeparatorEx(ImGuiSeparatorFlags_Vertical);
     ImGui::SameLine();
@@ -247,11 +250,12 @@ void MapView::drawViewport(const ImGuiWindowClass &window_class) {
        .cursor = cursor,
        .hovered = hovered && !flying,
        .pressed = active && ImGui::IsMouseDown(ImGuiMouseButton_Left)});
-  if (context_.document() != nullptr) {
+  const std::optional<Project> &project = app_.project();
+  if (context_.document() != nullptr && project) {
     context_.drawScene();
     drawGizmos();
     tool_->updateViewport(
-        context_,
+        context_, *project,
         {.ray = renderer::pixelRay(camera, view_size, cursor),
          .hovered = hovered && !flying,
          .clicked = clicked && !flying});
@@ -394,7 +398,7 @@ void MapView::drawOutliner(const ImGuiWindowClass &window_class) {
         color = ui::Color::TextMuted;
       }
       row(item,
-          {.label = scene.name(index), .icon = ui::icon::kCube, .icon_color = color, .selected = item == selection});
+          {.label = scene.name(index), .icon = ui::icon::kEntity, .icon_color = color, .selected = item == selection});
     }
   }
   if (entity_group.open) {

@@ -4,7 +4,9 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <span>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -52,6 +54,30 @@ std::vector<FolderEntry> listFolder(const std::filesystem::path &folder) {
     return utils::toLower(a.name) < utils::toLower(b.name);
   });
   return entries;
+}
+
+std::vector<std::string> findFiles(std::span<const std::string_view> extensions) {
+  std::vector<std::string> found;
+  const std::filesystem::path root = utils::contentRoot();
+  std::error_code error;
+  auto entry = std::filesystem::recursive_directory_iterator(
+      root, std::filesystem::directory_options::skip_permission_denied, error);
+  for (; !error && entry != std::filesystem::recursive_directory_iterator(); entry.increment(error)) {
+    const std::string name = entry->path().filename().string();
+    std::error_code type_error;
+    if (entry->is_directory(type_error)) {
+      if (name.starts_with('.') || name == "build") {
+        entry.disable_recursion_pending();
+      }
+      continue;
+    }
+    const std::string extension = utils::toLower(entry->path().extension().string());
+    if (std::ranges::find(extensions, extension) != extensions.end()) {
+      found.push_back(entry->path().lexically_relative(root).generic_string());
+    }
+  }
+  std::ranges::sort(found);
+  return found;
 }
 
 } // namespace strafe::editor

@@ -65,6 +65,11 @@ public:
   // The scene has been spawned from the document at least once, so it has a
   // placement for each of its entities.
   bool sceneBuilt() const { return scene_built_; }
+  // Spawns another document's entities into scene, from the same definitions
+  // as the map's, like a preview of one about to be placed.
+  void spawn(MapScene &scene, const MapDocument &document, const Project &project) {
+    scene.rebuild(document, definitions_, project);
+  }
   // The definition a placement places, or null when it can't be read.
   const json::Value *definition(const Project &project, const std::string &path) {
     return definitions_.find(project, path);

@@ -1,10 +1,11 @@
 #include "ui/widgets/inspector.h"
 
+#include "core/folders.h"
+
 #include "strafe/core/json.h"
 #include "strafe/core/json_value.h"
 #include "strafe/core/math.h"
 #include "strafe/core/type_registry.h"
-#include "strafe/core/utils.h"
 #include "strafe/game_data.h"
 #include "strafe/resources/handle.h"
 #include "strafe/resources/resource_manager.h"
@@ -370,33 +371,6 @@ std::optional<ResourcePaths> resourcePaths(std::string_view kind) {
     return pathsOf<resources::Material>();
   }
   return std::nullopt;
-}
-
-// Files under the content root with one of the extensions, as paths relative
-// to it. Hidden folders and build/ are left out, since games don't load from
-// them.
-std::vector<std::string> findFiles(std::span<const std::string_view> extensions) {
-  std::vector<std::string> found;
-  const std::filesystem::path root = utils::contentRoot();
-  std::error_code error;
-  auto entry = std::filesystem::recursive_directory_iterator(
-      root, std::filesystem::directory_options::skip_permission_denied, error);
-  for (; !error && entry != std::filesystem::recursive_directory_iterator(); entry.increment(error)) {
-    const std::string name = entry->path().filename().string();
-    std::error_code type_error;
-    if (entry->is_directory(type_error)) {
-      if (name.starts_with('.') || name == "build") {
-        entry.disable_recursion_pending();
-      }
-      continue;
-    }
-    const std::string extension = utils::toLower(entry->path().extension().string());
-    if (std::ranges::find(extensions, extension) != extensions.end()) {
-      found.push_back(entry->path().lexically_relative(root).generic_string());
-    }
-  }
-  std::ranges::sort(found);
-  return found;
 }
 
 // A path to choose from the files of its kind. A texture can also be an object

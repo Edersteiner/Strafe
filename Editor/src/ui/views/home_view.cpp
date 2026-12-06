@@ -52,7 +52,7 @@ FileKind kindOf(const FolderEntry &entry) {
     return {.icon = ui::icon::kMap, .color = ui::Color::Warning};
   }
   if (extension == ".entity") {
-    return {.icon = ui::icon::kCube, .color = ui::Color::AccentBright};
+    return {.icon = ui::icon::kEntity, .color = ui::Color::AccentBright};
   }
   if (extension == ".material") {
     return {.icon = ui::icon::kPalette, .color = ui::Color::Info};
