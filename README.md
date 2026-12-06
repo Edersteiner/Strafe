@@ -17,6 +17,10 @@ Made for my game engine specialization course. So far it has:
 - A developer console with commands from `[[command]]` functions
 - Named input actions over keyboard, mouse and gamepads.
 - Dear ImGui for Editor and Debug UI (No real game UI system yet)
+- An editor with a file browser, an entity definition editor and a map editor.
+  The map editor places entity definitions, selects, moves, turns, scales,
+  duplicates and deletes them, changes their exposed fields, and saves with undo
+  and redo
 
 ## Requirements
 
@@ -50,6 +54,7 @@ Tested on Linux and Windows.
 xmake f -m debug    # or -m release
 xmake
 xmake run Week5     # or any other app in Games/
+xmake run Editor    # then open a game's folder, like Games/Week5
 ```
 
 Debug builds turn on the validation layers if they're installed. Release builds
@@ -63,7 +68,7 @@ Engine assets like fonts and the icons are copied to each apps output folder.
 
 ## For Teachers!
 
-Each week's assessment is pushed with a tag, `week-1` to `week-5`, so the
+Each week's assessment is pushed with a tag, `week-1` to `week-6`, so the
 releases page lets you download the version of the repo where that assessment is
 completed.
 

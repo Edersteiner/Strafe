@@ -5,7 +5,6 @@
 #include "strafe/core/utils.h"
 #include "strafe/resources.h"
 
-#include <algorithm>
 #include <filesystem>
 #include <format>
 #include <iterator>
