@@ -214,7 +214,7 @@ void systemEnabled(const SystemName &name, std::optional<bool> enabled) {
 }
 
 void resources() {
-  printResources<resources::Mesh>("meshes");
+  printResources<resources::Model>("models");
   printResources<resources::Texture>("textures");
   printResources<resources::Material>("materials");
 }

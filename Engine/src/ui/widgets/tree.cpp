@@ -9,7 +9,6 @@
 #include <algorithm>
 #include <cmath>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 namespace strafe::ui {
@@ -19,21 +18,25 @@ namespace {
 // A tree line ends this far short of a child's highlight.
 constexpr float kTreeLineGap = 2.0f;
 
-// One open row's children, whose lines treePop draws once it knows where the
-// last child is.
+// One open treeRow's children, indented by indent until treePop.
 struct TreeLevel {
-  // Down from the middle of the open row's icon.
-  float line_x = 0.0f;
-  float line_top = 0.0f;
-  // Where the lines to the children end.
-  float child_line_end = 0.0f;
-  // How far the children are indented, which treePop takes back.
   float indent = 0.0f;
-  std::vector<float> child_ys;
 };
 
 std::vector<TreeLevel> &treeLevels() {
   static std::vector<TreeLevel> levels;
+  return levels;
+}
+
+// One open row's line, drawn down to each child as it comes.
+struct LineLevel {
+  float x = 0.0f;
+  // Where the next stretch of the line starts, under the row or the last child.
+  float next_y = 0.0f;
+};
+
+std::vector<LineLevel> &lineLevels() {
+  static std::vector<LineLevel> levels;
   return levels;
 }
 
@@ -54,10 +57,7 @@ TreeRowResult treeRow(const char *id, const TreeRow &row) {
   const ImRect row_rect({pos.x - highlight_padding, pos.y}, {window->WorkRect.Max.x, pos.y + height});
   const ImRect icon_rect({pos.x - highlight_padding, pos.y}, {pos.x + icon_width + highlight_padding, pos.y + height});
 
-  std::vector<TreeLevel> &levels = treeLevels();
-  if (!levels.empty()) {
-    levels.back().child_ys.push_back(pos.y + (height * 0.5f));
-  }
+  treeLineToChild(pos.y + (height * 0.5f), pos.x - highlight_padding - kTreeLineGap);
 
   TreeRowResult result;
   ImGui::ItemSize({row_rect.GetWidth(), height});
@@ -90,11 +90,8 @@ TreeRowResult treeRow(const char *id, const TreeRow &row) {
   if (open) {
     // Children's icons go under this row's label, as in most file trees.
     const float indent = icon_width + style.ItemInnerSpacing.x;
-    levels.push_back(
-        {.line_x = pos.x + (icon_width * 0.5f),
-         .line_top = pos.y + height - style.FramePadding.y,
-         .child_line_end = pos.x + indent - highlight_padding - kTreeLineGap,
-         .indent = indent});
+    treeLevels().push_back({.indent = indent});
+    beginTreeLines(pos.x + (icon_width * 0.5f), pos.y + height - style.FramePadding.y);
     ImGui::Indent(indent);
     ImGui::PushOverrideID(row_id);
   }
@@ -104,27 +101,32 @@ TreeRowResult treeRow(const char *id, const TreeRow &row) {
 
 void treePop() {
   std::vector<TreeLevel> &levels = treeLevels();
-  const TreeLevel level = std::move(levels.back());
+  const float indent = levels.back().indent;
   levels.pop_back();
+  endTreeLines();
   ImGui::PopID();
-  ImGui::Unindent(level.indent);
-  if (level.child_ys.empty()) {
+  ImGui::Unindent(indent);
+}
+
+void beginTreeLines(float x, float top) { lineLevels().push_back({.x = std::floor(x), .next_y = std::floor(top)}); }
+
+void treeLineToChild(float y, float end_x) {
+  std::vector<LineLevel> &levels = lineLevels();
+  if (levels.empty()) {
     return;
   }
-
+  LineLevel &level = levels.back();
   ImDrawList *draw_list = ImGui::GetWindowDrawList();
   const ImU32 line = ImGui::GetColorU32(ImGuiCol_TreeLines);
   const float thickness = std::max(1.0f, std::round(ImGui::GetStyle().TreeLinesSize));
-  const float x = std::floor(level.line_x);
-  const float end_x = std::floor(level.child_line_end);
-  const float last_y = std::floor(level.child_ys.back());
-  // Down to the last child, including the corner pixel it turns off at.
-  draw_list->AddRectFilled({x, std::floor(level.line_top)}, {x + thickness, last_y + thickness}, line);
-  // One branch to the right of the vertical line for each child.
-  for (const float child_y : level.child_ys) {
-    const float y = std::floor(child_y);
-    draw_list->AddRectFilled({x + thickness, y}, {end_x, y + thickness}, line);
-  }
+  const float child_y = std::floor(y);
+  // Down to the child, including the corner pixel its branch turns off at.
+  // Stretches meet without overlapping, since the color is see-through.
+  draw_list->AddRectFilled({level.x, level.next_y}, {level.x + thickness, child_y + thickness}, line);
+  draw_list->AddRectFilled({level.x + thickness, child_y}, {std::floor(end_x), child_y + thickness}, line);
+  level.next_y = child_y + thickness;
 }
+
+void endTreeLines() { lineLevels().pop_back(); }
 
 } // namespace strafe::ui

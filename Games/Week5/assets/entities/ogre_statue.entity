@@ -2,6 +2,6 @@
   "components": {
     "strafe::Name": {"value": "Ogre statue"},
     "strafe::Transform": {},
-    "strafe::MeshRenderer": {"mesh": "assets/models/ogre.obj", "material": "assets/materials/ogre.material"}
+    "strafe::MeshRenderer": {"model": "assets/models/ogre.glb"}
   }
 }

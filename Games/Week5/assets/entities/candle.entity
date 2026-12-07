@@ -1,7 +1,14 @@
 {
   "components": {
-    "strafe::Name": {"value": "Candle"},
+    "strafe::Name": {
+      "value": "Candle"
+    },
     "strafe::Transform": {},
-    "strafe::MeshRenderer": {"mesh": "assets/models/candle.obj", "material": "assets/materials/candle.material"}
+    "strafe::MeshRenderer": {
+      "model": "assets/models/candle.glb",
+      "offset": {
+        "rotation": [0.0, 0.8141155, 0.0, 0.58070296]
+      }
+    }
   }
 }

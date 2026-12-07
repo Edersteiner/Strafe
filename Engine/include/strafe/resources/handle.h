@@ -5,8 +5,9 @@
 namespace strafe {
 
 namespace resources {
-// What a Handle refers to. Only names, the data lives in the renderer's stores.
-struct Mesh;
+// What a Handle refers to. Only names, the data lives in the renderer's stores,
+// apart from a Model's, which the resource manager keeps.
+struct Model;
 struct Texture;
 struct Material;
 } // namespace resources
@@ -22,7 +23,7 @@ template <typename Resource> struct Handle {
   bool operator==(const Handle &) const = default;
 };
 
-using MeshHandle = Handle<resources::Mesh>;
+using ModelHandle = Handle<resources::Model>;
 using TextureHandle = Handle<resources::Texture>;
 using MaterialHandle = Handle<resources::Material>;
 

@@ -15,7 +15,7 @@ std::string basePath();
 // with a separator.
 const std::string &contentRoot();
 void setContentRoot(std::string root);
-// A path relative to the content root, like "assets/models/crate.obj".
+// A path relative to the content root, like "assets/models/crate.glb".
 std::string contentPath(std::string_view relative_path);
 
 std::vector<std::string_view> split(std::string_view s, char delim = ' ');

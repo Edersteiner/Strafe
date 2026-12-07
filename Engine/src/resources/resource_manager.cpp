@@ -1,7 +1,7 @@
 #include "strafe/resources/resource_manager.h"
 
 #include "resources/loaders/material_loader.h"
-#include "resources/loaders/mesh_loader.h"
+#include "resources/loaders/model_loader.h"
 #include "resources/loaders/texture_loader.h"
 #include "strafe/core/json.h"
 
@@ -11,6 +11,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace strafe::resources {
 
@@ -24,6 +25,7 @@ void ResourceManager::initialize(renderer::Renderer &renderer) { renderer_ = &re
 
 void ResourceManager::shutdown() {
   tables_ = {};
+  models_.clear();
   renderer_ = nullptr;
 }
 
@@ -55,8 +57,12 @@ template <Kind Resource> Handle<Resource> ResourceManager::acquire(Traits<Resour
   return slot.id ? Handle<Resource>{.index = found->second, .generation = slot.generation} : Handle<Resource>{};
 }
 
-std::optional<renderer::MeshId> ResourceManager::create(const std::string &path, Traits<Mesh> /*kind*/) {
-  return resources::loadMesh(*renderer_, path);
+std::optional<const Model *> ResourceManager::create(const std::string &path, Traits<Model> /*kind*/) {
+  std::optional<Model> model = resources::loadModel(*this, *renderer_, path);
+  if (!model) {
+    return std::nullopt;
+  }
+  return &models_.emplace_back(std::move(*model));
 }
 
 std::optional<renderer::TextureId> ResourceManager::create(const TextureKey &key, Traits<Texture> /*kind*/) {
@@ -138,13 +144,13 @@ template <Kind Resource> bool ResourceManager::read(json::Reader in, Handle<Reso
   return true;
 }
 
-template MeshHandle ResourceManager::load<Mesh>(std::string_view path);
+template ModelHandle ResourceManager::load<Model>(std::string_view path);
 template TextureHandle ResourceManager::load<Texture>(std::string_view path);
 template MaterialHandle ResourceManager::load<Material>(std::string_view path);
-template void ResourceManager::write<Mesh>(json::Writer out, MeshHandle handle) const;
+template void ResourceManager::write<Model>(json::Writer out, ModelHandle handle) const;
 template void ResourceManager::write<Texture>(json::Writer out, TextureHandle handle) const;
 template void ResourceManager::write<Material>(json::Writer out, MaterialHandle handle) const;
-template bool ResourceManager::read<Mesh>(json::Reader in, MeshHandle &handle);
+template bool ResourceManager::read<Model>(json::Reader in, ModelHandle &handle);
 template bool ResourceManager::read<Texture>(json::Reader in, TextureHandle &handle);
 template bool ResourceManager::read<Material>(json::Reader in, MaterialHandle &handle);
 

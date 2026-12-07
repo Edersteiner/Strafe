@@ -8,8 +8,9 @@ Made for my game engine specialization course. So far it has:
   reflection, material instances, primitives and splitscreen views
 - An entity component system: components and systems are plain structs and
   functions marked `[[component]]` and `[[system]]`, registered by codegen
-- A resource manager that loads meshes, textures and materials by path and
-  hands out handles
+- A resource manager that loads models, textures and materials by path and
+  hands out handles. Models are glTF files, whose meshes keep their own
+  materials and place in the model
 - Maps and entity definitions as JSON files: a map is brushes plus placed
   entities, each of which can only change values on its definition
 - Reflection through `[[reflect]]` attributes and a codegen step, with a runtime
@@ -31,7 +32,7 @@ Made for my game engine specialization course. So far it has:
 - Optional: the Vulkan validation layers, for validation in debug builds
 
 Everything else (SDL3, volk, VMA, Slang, glm, stb, yyjson, ImGui,
-tinyobjloader) is fetched and built by xmake the first time you build, so that
+cgltf) is fetched and built by xmake the first time you build, so that
 takes a while. The first build also sets up a Python environment in
 `build/.codegen/` with the codegen's pinned packages, so it needs internet
 access.

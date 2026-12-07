@@ -61,7 +61,7 @@ FileKind kindOf(const FolderEntry &entry) {
       extension == ".bmp") {
     return {.icon = ui::icon::kImage, .color = ui::Color::Info};
   }
-  if (extension == ".obj" || extension == ".gltf" || extension == ".glb") {
+  if (extension == ".gltf" || extension == ".glb") {
     return {.icon = ui::icon::kMesh, .color = ui::Color::Info};
   }
   if (extension == ".slang" || extension == ".h" || extension == ".cpp" || extension == ".lua") {

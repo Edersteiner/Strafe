@@ -91,8 +91,7 @@ std::optional<OrientedBox> MapScene::bounds(size_t placement) const {
     return std::nullopt;
   }
   const auto *mesh_renderer = entities_.tryGet<MeshRenderer>(find(placement)->entity);
-  const std::optional<renderer::MeshBounds> mesh =
-      mesh_renderer != nullptr ? Renderer::meshBounds(Resources::get(mesh_renderer->mesh)) : std::nullopt;
+  const std::optional<renderer::MeshBounds> mesh = mesh_renderer != nullptr ? boundsOf(*mesh_renderer) : std::nullopt;
   if (!mesh) {
     return OrientedBox{
         .transform = {.position = placed->position, .rotation = placed->rotation}, .half_size = Vec3(kMarkerHalfSize)};

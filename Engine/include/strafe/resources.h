@@ -11,10 +11,10 @@ namespace strafe {
 
 class Application;
 
-// Loads meshes, textures and materials by path, once each. Usable from
+// Loads models, textures and materials by path, once each. Usable from
 // App::onInit until App::onShutdown returns, like Engine and Renderer.
 //
-//   const MeshHandle mesh = Resources::load<resources::Mesh>("assets/models/suzanne.obj");
+//   const ModelHandle model = Resources::load<resources::Model>("assets/models/suzanne.glb");
 class Resources {
 public:
   Resources() = delete;

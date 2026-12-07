@@ -32,6 +32,15 @@ std::string typeName(const reflect::TypeRegistry &types, reflect::TypeId id) {
 
 std::vector<std::string> strings(std::span<const std::string_view> views) { return {views.begin(), views.end()}; }
 
+// Writes only take a json::Writer, so defaults go through text on their way
+// into a json::Value.
+std::optional<json::Value> valueOf(std::string_view name, json::detail::FunctionRef<void(json::Writer)> write) {
+  json::detail::OutputDocument document(name);
+  write(document.root());
+  const std::optional<std::string> text = document.finish();
+  return text ? json::fromString<json::Value>(*text, name) : std::nullopt;
+}
+
 gamedata::Type describeType(const reflect::TypeRegistry &types, const reflect::TypeDesc &desc) {
   gamedata::Type type{
       .name = std::string(desc.name),
@@ -43,9 +52,15 @@ gamedata::Type describeType(const reflect::TypeRegistry &types, const reflect::T
       .count = desc.count,
       .resource = std::string(desc.resource),
   };
+  if (desc.write_default != nullptr) {
+    type.default_value = valueOf(desc.name, desc.write_default).value_or(json::Value{});
+  }
   for (const reflect::FieldDesc &field : desc.fields) {
     type.fields.push_back(
-        {.name = std::string(field.name), .type = typeName(types, field.type), .help = std::string(field.help)});
+        {.name = std::string(field.name),
+         .type = typeName(types, field.type),
+         .help = std::string(field.help),
+         .part_of = std::string(field.part_of)});
   }
   for (const reflect::EnumeratorDesc &enumerator : desc.enumerators) {
     type.enumerators.push_back(
@@ -54,13 +69,9 @@ gamedata::Type describeType(const reflect::TypeRegistry &types, const reflect::T
   return type;
 }
 
-// A component's write only takes a json::Writer, so the default goes through
-// text on its way into a json::Value.
 std::optional<json::Value> defaultValue(const ecs::ComponentDesc &component, ecs::Registry &scratch) {
-  json::detail::OutputDocument document(component.name);
-  component.write(document.root(), scratch.pool(component).getOrAdd(scratch.create()));
-  const std::optional<std::string> text = document.finish();
-  return text ? json::fromString<json::Value>(*text, component.name) : std::nullopt;
+  void *value = scratch.pool(component).getOrAdd(scratch.create());
+  return valueOf(component.name, [&](json::Writer out) { component.write(out, value); });
 }
 
 } // namespace

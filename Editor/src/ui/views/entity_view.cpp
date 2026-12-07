@@ -20,8 +20,6 @@
 #include "strafe/engine.h"
 #include "strafe/game_data.h"
 #include "strafe/gizmos.h"
-#include "strafe/renderer.h"
-#include "strafe/resources.h"
 #include "strafe/ui/theme.h"
 #include "strafe/ui/widgets/scene_view.h"
 #include "strafe/ui/widgets/text.h"
@@ -106,7 +104,7 @@ void EntityView::buildPreview(bool frame) {
     preview_.add<Transform>(entity);
   }
   if (const MeshRenderer *mesh_renderer = preview_.tryGet<MeshRenderer>(entity)) {
-    preview_bounds_ = Renderer::meshBounds(Resources::get(mesh_renderer->mesh));
+    preview_bounds_ = boundsOf(*mesh_renderer);
   }
   if (frame && preview_bounds_) {
     const Transform &transform = *preview_.tryGet<Transform>(entity);

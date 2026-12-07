@@ -41,4 +41,18 @@ TreeRowResult treeRow(const char *id, const TreeRow &row);
 // After the children of a row that returned open.
 void treePop();
 
+// The lines treeRow draws, for other kinds of rows, like table cells. After
+// an open row, x is the middle of its icon or arrow and top where the line
+// down from it starts:
+//
+//   ui::beginTreeLines(x, top);
+//   for each child: ui::treeLineToChild(middle_y, label_x - gap); draw the child
+//   ui::endTreeLines();
+void beginTreeLines(float x, float top);
+// Draws the line down to the child and its branch, stopping at end_x. Drawn
+// as each child is, so the lines land in the child's table column. Does
+// nothing outside beginTreeLines.
+void treeLineToChild(float y, float end_x);
+void endTreeLines();
+
 } // namespace strafe::ui

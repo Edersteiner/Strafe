@@ -8,7 +8,7 @@
 //
 // Assets go in assets/ and shaders in shaders/ next to this app's xmake.lua.
 // Both are copied next to the exe on every build, and paths are relative to
-// the exe, e.g. "assets/models/thing.obj".
+// the exe, e.g. "assets/models/thing.glb".
 class AppTemplateName : public strafe::App {
 public:
   bool onInit() override;

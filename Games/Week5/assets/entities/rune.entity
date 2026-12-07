@@ -2,7 +2,7 @@
   "components": {
     "strafe::Name": {"value": "Rune"},
     "strafe::Transform": {"scale": [1.5, 1.5, 1.5]},
-    "strafe::MeshRenderer": {"mesh": "assets/models/end1.obj", "material": "assets/materials/rune.material"},
+    "strafe::MeshRenderer": {"model": "assets/models/end1.glb", "meshes": [{"name": "end1", "material": "assets/materials/rune.material"}]},
     "Spinner": {"degrees_per_second": 45},
     "Goal": {}
   }

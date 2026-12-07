@@ -20,7 +20,7 @@ add_requires("libsdl3 3.4.16")
 add_requires("glm 1.0.3")
 add_requires("stb 2026.03.18")
 add_requires("slang v2026.16")
-add_requires("tinyobjloader")
+add_requires("cgltf v1.15")
 add_requires("yyjson 0.13.0")
 add_requires("im3d 2023.06.09")
 -- 1.93.1 comes from Tools/xmake-repo until xmake-repo has it.

@@ -45,14 +45,18 @@ template <typename Class, typename Member> struct Field {
   Member Class::*pointer;
   // The comment above the field in its header, as one line.
   std::string_view help;
+  // From [[part_of("model")]]: the handle field whose resource this string
+  // names a part of. Empty for other fields.
+  std::string_view part_of;
 
   constexpr Member &get(Class &object) const { return object.*pointer; }
   constexpr const Member &get(const Class &object) const { return object.*pointer; }
 };
 
 template <typename Class, typename Member>
-constexpr Field<Class, Member> field(std::string_view name, Member Class::*pointer, std::string_view help = {}) {
-  return {.name = name, .pointer = pointer, .help = help};
+constexpr Field<Class, Member>
+field(std::string_view name, Member Class::*pointer, std::string_view help = {}, std::string_view part_of = {}) {
+  return {.name = name, .pointer = pointer, .help = help, .part_of = part_of};
 }
 
 template <typename Enum> struct Enumerator {

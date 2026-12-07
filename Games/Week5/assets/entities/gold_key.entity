@@ -2,7 +2,7 @@
   "components": {
     "strafe::Name": {"value": "Gold key"},
     "strafe::Transform": {},
-    "strafe::MeshRenderer": {"mesh": "assets/models/w_g_key.obj", "material": "assets/materials/gold_key.material"},
+    "strafe::MeshRenderer": {"model": "assets/models/w_g_key.glb"},
     "Spinner": {},
     "Collectible": {}
   }

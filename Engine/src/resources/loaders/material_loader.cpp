@@ -21,6 +21,8 @@ namespace strafe::resources {
 namespace {
 
 constexpr std::string_view kMaterialExtension = Traits<Material>::kExtensions[0];
+constexpr std::string_view kDefaultMaterial = Traits<Material>::kBuiltins[0];
+constexpr std::string_view kLitShader = "lit";
 
 template <typename T> std::optional<renderer::MaterialParam> readValue(json::Reader in) {
   T value{};
@@ -60,8 +62,29 @@ readParam(json::Reader in, gfx::MaterialFieldType type, ResourceManager &resourc
 
 } // namespace
 
+std::optional<renderer::MaterialId> createLitMaterial(renderer::Renderer &renderer, const LitMaterial &lit) {
+  const std::optional<gfx::ShaderId> shader = renderer.loadShader(kLitShader);
+  if (!shader) {
+    return std::nullopt;
+  }
+  const std::optional<renderer::MaterialId> material = renderer.createMaterial(*shader);
+  if (material) {
+    renderer.setParam(*material, "tint", lit.tint);
+    renderer.setParam(*material, "albedo", lit.albedo.value_or(renderer.defaultTexture()));
+    renderer.setParam(*material, "sampler", lit.sampler);
+  }
+  return material;
+}
+
 std::optional<renderer::MaterialId>
 loadMaterial(ResourceManager &resources, renderer::Renderer &renderer, const std::string &path) {
+  if (path == kDefaultMaterial) {
+    return createLitMaterial(renderer, {});
+  }
+  if (path.starts_with(kBuiltinPrefix)) {
+    log::error("There is no built-in material '{}'; the only one is '{}'", path, kDefaultMaterial);
+    return std::nullopt;
+  }
   if (!path.ends_with(kMaterialExtension)) {
     log::error("{}: a material is a {} file", path, kMaterialExtension);
     return std::nullopt;

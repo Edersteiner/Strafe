@@ -7,12 +7,15 @@
 #include "strafe/core/math.h"
 #include "strafe/core/type_registry.h"
 #include "strafe/game_data.h"
+#include "strafe/resources.h"
 #include "strafe/resources/handle.h"
+#include "strafe/resources/model.h"
 #include "strafe/resources/resource_manager.h"
 #include "strafe/ui/icons.h"
 #include "strafe/ui/theme.h"
 #include "strafe/ui/widgets/buttons.h"
 #include "strafe/ui/widgets/text.h"
+#include "strafe/ui/widgets/tree.h"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -26,6 +29,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <format>
 #include <limits>
 #include <optional>
 #include <span>
@@ -47,8 +51,30 @@ constexpr ImGuiSliderFlags kDragFlags = ImGuiSliderFlags_None;
 constexpr const char *kFloatFormat = "%g";
 constexpr float kFloatSpeed = 0.01f;
 
+// A record being shown, with the base it inherits from, so a field inside it
+// can find the handle a part_of names.
+struct Scope {
+  const gamedata::Type *type = nullptr;
+  const Value *value = nullptr;
+  const Value *base = nullptr;
+};
+
 struct Context {
   const gamedata::GameData &game_data;
+  // The records being shown, outermost first.
+  std::vector<Scope> *scopes = nullptr;
+};
+
+// Keeps a record on the context's scopes while its rows are drawn.
+class ScopeGuard {
+public:
+  ScopeGuard(const Context &context, Scope scope) : scopes_(context.scopes) { scopes_->push_back(scope); }
+  ~ScopeGuard() { scopes_->pop_back(); }
+  ScopeGuard(const ScopeGuard &) = delete;
+  ScopeGuard &operator=(const ScopeGuard &) = delete;
+
+private:
+  std::vector<Scope> *scopes_;
 };
 
 const gamedata::Type *findType(const Context &context, std::string_view name) {
@@ -134,6 +160,9 @@ struct Label {
   bool *exposure_clicked = nullptr;
 };
 
+// The room recordRows indents its rows by when they have exposure toggles.
+float toggleWidth() { return std::max(ui::iconButtonWidth(ui::icon::kEye), ui::iconButtonWidth(ui::icon::kEyeSlash)); }
+
 // The toggle at the start of a field's label for whether maps may change it.
 void exposureToggle(const Label &label, bool exposed) {
   std::string_view tooltip = "Maps can't change this. Click to expose it";
@@ -155,17 +184,35 @@ void exposureToggle(const Label &label, bool exposed) {
 // without one so the editors all end at the same edge.
 float buttonRoom() { return ui::iconButtonWidth(ui::icon::kReset) + ImGui::GetStyle().ItemSpacing.x; }
 
+constexpr float kArrowPadding = 2.0f;
+constexpr float kLevelIndent = 14.0f;
+constexpr float kArrowGap = 3.0f;
+constexpr float kNameGap = 6.0f;
+
 // Starts a row with its label and button, and moves to the editor's cell. A
-// group is a tree node, open when it returns true, which the caller pops with
-// TreePop.
+// group is a tree node, open when it returns true, which the caller ends with
+// endGroup.
 bool beginRow(const Label &label, bool group, bool *button_clicked) {
   ImGui::TableNextRow();
   ImGui::TableSetColumnIndex(0);
   ImGui::AlignTextToFramePadding();
+  // In the room before the row, so the label starts where its children's
+  // indent does, which tree nodes measure from the row's start.
   if (label.exposed) {
+    const float start = ImGui::GetCursorPosX();
+    ImGui::SetCursorPosX(start - toggleWidth());
     exposureToggle(label, *label.exposed);
+    ImGui::SetCursorPosX(start);
   }
-  ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_SpanAvailWidth;
+  // A group's line leads to its arrow, and a field's to its name.
+  const ImVec2 row = ImGui::GetCursorScreenPos();
+  const float height = ImGui::GetFrameHeight();
+  const float arrow_x = row.x + kArrowPadding;
+  const float name_x = row.x + ImGui::GetFontSize() + (kArrowPadding * 2.0f);
+  ui::treeLineToChild(row.y + (height * 0.5f), group ? arrow_x - kArrowGap : name_x - kNameGap);
+  // Straight lines like the file tree's, drawn by ui::treeLineToChild, since
+  // ImGui's curved ones overlap at this spacing.
+  ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_DrawLinesNone;
   flags |= group ? ImGuiTreeNodeFlags_DefaultOpen : ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
   const bool colored = label.inherited || label.unknown;
   if (colored) {
@@ -173,12 +220,21 @@ bool beginRow(const Label &label, bool group, bool *button_clicked) {
   }
   const std::string text(label.text);
   const float room = ImGui::GetContentRegionAvail().x;
+  // Tree nodes place their arrow and name by the frame's padding.
+  const float padding_y = ImGui::GetStyle().FramePadding.y;
+  ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {kArrowPadding, padding_y});
   const bool open = ImGui::TreeNodeEx("##row", flags, "%s", text.c_str());
+  ImGui::PopStyleVar();
   if (colored) {
     ImGui::PopStyleColor();
   }
+  if (group && open) {
+    // From the middle of the arrow, which ImGui draws at 70% of the font size.
+    const float arrow_half = ImGui::GetFontSize() * 0.35f;
+    ui::beginTreeLines(arrow_x + arrow_half, row.y + height - padding_y);
+  }
   // A clipped name shows in full here.
-  const bool clipped = ImGui::CalcTextSize(text.c_str()).x + ImGui::GetTreeNodeToLabelSpacing() > room;
+  const bool clipped = ImGui::CalcTextSize(text.c_str()).x + (name_x - row.x) > room;
   if (clipped || !label.help.empty()) {
     const std::string_view separator = clipped && !label.help.empty() ? "\n" : "";
     ImGui::SetItemTooltip(
@@ -196,6 +252,12 @@ bool beginRow(const Label &label, bool group, bool *button_clicked) {
   }
   ImGui::SetNextItemWidth(-buttonRoom());
   return group && open;
+}
+
+// After the children of a group whose beginRow returned true.
+void endGroup() {
+  ui::endTreeLines();
+  ImGui::TreePop();
 }
 
 struct IntegerRange {
@@ -361,8 +423,8 @@ template <typename Resource> ResourcePaths pathsOf() {
 }
 
 std::optional<ResourcePaths> resourcePaths(std::string_view kind) {
-  if (kind == resources::Traits<resources::Mesh>::kName) {
-    return pathsOf<resources::Mesh>();
+  if (kind == resources::Traits<resources::Model>::kName) {
+    return pathsOf<resources::Model>();
   }
   if (kind == resources::Traits<resources::Texture>::kName) {
     return pathsOf<resources::Texture>();
@@ -371,6 +433,95 @@ std::optional<ResourcePaths> resourcePaths(std::string_view kind) {
     return pathsOf<resources::Material>();
   }
   return std::nullopt;
+}
+
+// The parts of a resource that a part_of field can name, like a model's meshes.
+struct ResourceParts {
+  // What one part is called, and more than one, for messages and counts.
+  std::string_view noun;
+  std::string_view plural;
+  std::vector<std::string> names;
+};
+
+// Empty for a kind without parts or a path that doesn't load, which is logged.
+std::optional<ResourceParts> partsOf(std::string_view kind, const std::string &path) {
+  if (kind == resources::Traits<resources::Model>::kName) {
+    const resources::Model *model = Resources::get(Resources::load<resources::Model>(path));
+    if (model == nullptr) {
+      return std::nullopt;
+    }
+    ResourceParts parts{.noun = "mesh", .plural = "meshes"};
+    for (const resources::ModelMesh &mesh : model->meshes) {
+      parts.names.push_back(mesh.name);
+    }
+    return parts;
+  }
+  return std::nullopt;
+}
+
+// The path in a handle's value, which a texture can also keep in a "path".
+const std::string *handlePath(const Value &value) {
+  const Value *path = std::holds_alternative<Value::Object>(value.data) ? value.find("path") : &value;
+  return path != nullptr ? std::get_if<std::string>(&path->data) : nullptr;
+}
+
+// What the handle field called name refers to, from the innermost record
+// that has such a field, which is where part_of looks.
+struct PartSource {
+  std::string_view kind;
+  std::string path;
+};
+
+std::optional<PartSource> partSource(const Context &context, std::string_view name) {
+  for (auto scope = context.scopes->rbegin(); scope != context.scopes->rend(); ++scope) {
+    const auto field = std::ranges::find(scope->type->fields, name, &gamedata::Field::name);
+    if (field == scope->type->fields.end()) {
+      continue;
+    }
+    const gamedata::Type *type = findType(context, field->type);
+    if (type == nullptr || type->kind != TypeKind::Handle) {
+      return std::nullopt;
+    }
+    const Value *value = scope->value->find(name);
+    if (value == nullptr && scope->base != nullptr) {
+      value = scope->base->find(name);
+    }
+    const std::string *path = value != nullptr ? handlePath(*value) : nullptr;
+    if (path == nullptr || path->empty()) {
+      return std::nullopt;
+    }
+    return PartSource{.kind = type->resource, .path = *path};
+  }
+  return std::nullopt;
+}
+
+// A name to choose from the resource's parts. One the resource doesn't have
+// shows as an error.
+InspectResult editPart(const ResourceParts &parts, const std::string &path, Value &value) {
+  const auto *name = std::get_if<std::string>(&value.data);
+  const bool empty = name == nullptr || name->empty();
+  const bool missing = !empty && std::ranges::find(parts.names, *name) == parts.names.end();
+  InspectResult result;
+  if (missing) {
+    ImGui::PushStyleColor(ImGuiCol_Text, ui::color(ui::Color::Error));
+  }
+  const bool open = ImGui::BeginCombo("##value", empty ? "None" : name->c_str());
+  if (missing) {
+    ImGui::PopStyleColor();
+    ImGui::SetItemTooltip(
+        "%s has no %.*s called %s", path.c_str(), static_cast<int>(parts.noun.size()), parts.noun.data(),
+        name->c_str());
+  }
+  if (open) {
+    for (const std::string &part : parts.names) {
+      if (ImGui::Selectable(part.c_str(), name != nullptr && *name == part)) {
+        value = {part};
+        result = instant(true);
+      }
+    }
+    ImGui::EndCombo();
+  }
+  return result;
 }
 
 // A path to choose from the files of its kind. A texture can also be an object
@@ -474,14 +625,20 @@ bool listed(const std::vector<std::string> *names, std::string_view name) {
 
 // One row per field. With a base, a field value leaves out shows the base's,
 // and a record field holds only the fields set inside it, like value does.
-// Exposure and exposed_only are InspectOptions', for the top level only.
+// Exposure and exposed_only are InspectOptions', for the top level only. The
+// field called hidden gets no row, for a key its row's label already shows.
 // NOLINTNEXTLINE(misc-no-recursion): see valueRows.
 InspectResult recordRows(
     const Context &context, const gamedata::Type &type, Value &value, const Value *base,
-    const Exposure *exposure = nullptr, const std::vector<std::string> *exposed_only = nullptr) {
+    const Exposure *exposure = nullptr, const std::vector<std::string> *exposed_only = nullptr,
+    std::string_view hidden = {}) {
+  const ScopeGuard scope(context, {.type = &type, .value = &value, .base = base});
+  // Room for each row's exposure toggle, which beginRow draws before the row.
+  const float toggle_room = exposure != nullptr ? toggleWidth() : 0.0f;
+  ImGui::Indent(toggle_room);
   InspectResult result;
   for (const gamedata::Field &field : type.fields) {
-    if (!listed(exposed_only, field.name)) {
+    if (!listed(exposed_only, field.name) || field.name == hidden) {
       continue;
     }
     ImGui::PushID(field.name.c_str());
@@ -517,7 +674,15 @@ InspectResult recordRows(
         .exposure_clicked = &expose_clicked,
     };
     bool reset = false;
-    const InspectResult edit = valueRows(context, label, field.type, working, nested ? inherited : nullptr, &reset);
+    InspectResult edit;
+    const std::optional<PartSource> source = field.part_of.empty() ? std::nullopt : partSource(context, field.part_of);
+    const std::optional<ResourceParts> parts = source ? partsOf(source->kind, source->path) : std::nullopt;
+    if (parts) {
+      beginRow(label, false, &reset);
+      edit = editPart(*parts, source->path, working);
+    } else {
+      edit = valueRows(context, label, field.type, working, nested ? inherited : nullptr, &reset);
+    }
     if (expose_clicked) {
       if (*exposed) {
         std::erase(*exposure->fields, field.name);
@@ -570,12 +735,139 @@ InspectResult recordRows(
       result |= instant(true);
     }
   }
+  ImGui::Unindent(toggle_room);
+  return result;
+}
+
+// A vector of records keyed by a part_of field, whose resource is outside the
+// records, like a model's mesh settings. It lists every part of the resource.
+struct KeyedParts {
+  const gamedata::Type *element = nullptr;
+  const gamedata::Field *key = nullptr;
+  std::string path;
+  ResourceParts parts;
+};
+
+std::optional<KeyedParts> keyedParts(const Context &context, const gamedata::Type &type) {
+  if (type.kind != TypeKind::Vector) {
+    return std::nullopt;
+  }
+  const gamedata::Type *element = findType(context, type.element);
+  if (element == nullptr || element->kind != TypeKind::Record) {
+    return std::nullopt;
+  }
+  const auto key = std::ranges::find_if(element->fields, [](const gamedata::Field &f) { return !f.part_of.empty(); });
+  // A handle in the element itself could differ between elements.
+  if (key == element->fields.end() ||
+      std::ranges::find(element->fields, key->part_of, &gamedata::Field::name) != element->fields.end()) {
+    return std::nullopt;
+  }
+  std::optional<PartSource> source = partSource(context, key->part_of);
+  std::optional<ResourceParts> parts = source ? partsOf(source->kind, source->path) : std::nullopt;
+  if (!parts) {
+    return std::nullopt;
+  }
+  return KeyedParts{.element = element, .key = &*key, .path = std::move(source->path), .parts = std::move(*parts)};
+}
+
+// The element's key, or null when it has none.
+const std::string *keyOf(const Value &element, const KeyedParts &keyed) {
+  const Value *key = element.find(keyed.key->name);
+  return key != nullptr ? std::get_if<std::string>(&key->data) : nullptr;
+}
+
+// One row per part. A part without an element shows its type's defaults, and
+// editing it adds an element holding the key and what changed. An element left
+// with only its key changes nothing, so it's removed. Elements for parts the
+// resource doesn't have can only be removed.
+// NOLINTNEXTLINE(misc-no-recursion): see valueRows.
+InspectResult keyedRows(const Context &context, const KeyedParts &keyed, Value &value) {
+  if (!std::holds_alternative<Value::Array>(value.data)) {
+    value.data = Value::Array{};
+  }
+  auto &elements = std::get<Value::Array>(value.data);
+  const Value *base = std::holds_alternative<Value::Object>(keyed.element->default_value.data)
+      ? &keyed.element->default_value
+      : nullptr;
+  const auto find = [&](std::string_view part) {
+    return std::ranges::find_if(elements, [&](const Value &element) {
+      const std::string *key = keyOf(element, keyed);
+      return key != nullptr && *key == part;
+    });
+  };
+
+  InspectResult result;
+  for (const std::string &part : keyed.parts.names) {
+    ImGui::PushID(part.c_str());
+    const auto found = find(part);
+    const bool set = found != elements.end();
+    Value working = set ? *found : Value{Value::Object{{.key = keyed.key->name, .value = {part}}}};
+    bool clear = false;
+    const Label label{
+        .text = part,
+        .inherited = !set,
+        .button = set ? ui::icon::kReset : nullptr,
+        .button_tooltip = "Back to the default"};
+    InspectResult edit;
+    if (beginRow(label, true, &clear)) {
+      edit = recordRows(context, *keyed.element, working, base, nullptr, nullptr, keyed.key->name);
+      endGroup();
+    }
+    const auto *members = std::get_if<Value::Object>(&working.data);
+    const bool only_key = members != nullptr && members->size() == 1 && keyOf(working, keyed) != nullptr;
+    if (clear) {
+      elements.erase(found);
+      result |= instant(true);
+    } else if (edit.changed) {
+      if (only_key) {
+        if (set) {
+          elements.erase(found);
+        }
+      } else if (set) {
+        *found = std::move(working);
+      } else {
+        elements.push_back(std::move(working));
+      }
+      result |= edit;
+    } else {
+      result |= edit;
+    }
+    ImGui::PopID();
+  }
+
+  std::optional<size_t> removed;
+  for (size_t i = 0; i < elements.size(); ++i) {
+    const std::string *key = keyOf(elements[i], keyed);
+    if (key != nullptr && std::ranges::find(keyed.parts.names, *key) != keyed.parts.names.end()) {
+      continue;
+    }
+    ImGui::PushID(static_cast<int>(i));
+    const std::string text = key != nullptr && !key->empty() ? *key : "[" + std::to_string(i) + "]";
+    const std::string help =
+        std::format("{} has no {} called this, so these settings do nothing", keyed.path, keyed.parts.noun);
+    bool remove = false;
+    beginRow(
+        {.text = text, .help = help, .unknown = true, .button = ui::icon::kTrash, .button_tooltip = "Remove"}, false,
+        &remove);
+    rawJson(elements[i]);
+    if (remove) {
+      removed = i;
+    }
+    ImGui::PopID();
+  }
+  if (removed) {
+    elements.erase(elements.begin() + static_cast<ptrdiff_t>(*removed));
+    result |= instant(true);
+  }
   return result;
 }
 
 // The rows of a vector's or array's elements. A vector's can be removed.
 // NOLINTNEXTLINE(misc-no-recursion): see valueRows.
 InspectResult elementRows(const Context &context, const gamedata::Type &type, Value &value) {
+  if (std::optional<KeyedParts> keyed = keyedParts(context, type)) {
+    return keyedRows(context, *keyed, value);
+  }
   if (!std::holds_alternative<Value::Array>(value.data)) {
     value.data = Value::Array{};
   }
@@ -584,14 +876,23 @@ InspectResult elementRows(const Context &context, const gamedata::Type &type, Va
   if (fixed && elements.size() != type.count) {
     elements.resize(type.count, emptyValue(context.game_data, type.element));
   }
+  // A record element shows what it leaves out at its type's default.
+  const gamedata::Type *element_type = findType(context, type.element);
+  const Value *element_base = element_type != nullptr && element_type->kind == TypeKind::Record &&
+          std::holds_alternative<Value::Object>(element_type->default_value.data)
+      ? &element_type->default_value
+      : nullptr;
   InspectResult result;
   std::optional<size_t> removed;
   for (size_t i = 0; i < elements.size(); ++i) {
     ImGui::PushID(static_cast<int>(i));
-    const std::string text = "[" + std::to_string(i) + "]";
+    // An element with a name, like a mesh's settings, is shown by it.
+    const Value *name = elements[i].find("name");
+    const auto *named = name != nullptr ? std::get_if<std::string>(&name->data) : nullptr;
+    const std::string text = named != nullptr && !named->empty() ? *named : "[" + std::to_string(i) + "]";
     const Label label{.text = text, .button = fixed ? nullptr : ui::icon::kTrash, .button_tooltip = "Remove"};
     bool remove = false;
-    result |= valueRows(context, label, type.element, elements[i], nullptr, &remove);
+    result |= valueRows(context, label, type.element, elements[i], element_base, &remove);
     if (remove) {
       removed = i;
     }
@@ -610,6 +911,12 @@ InspectResult groupSummary(const Context &context, const gamedata::Type &type, V
   if (type.kind == TypeKind::Record) {
     return {};
   }
+  // Every part has a row already, so there's nothing to add.
+  if (const std::optional<KeyedParts> keyed = keyedParts(context, type)) {
+    const size_t parts = keyed->parts.names.size();
+    ui::textMuted(std::format("{} {}", parts, parts == 1 ? keyed->parts.noun : keyed->parts.plural));
+    return {};
+  }
   const auto *elements = std::get_if<Value::Array>(&value.data);
   const size_t count = elements != nullptr ? elements->size() : 0;
   ui::textMuted(std::to_string(count) + (count == 1 ? " element" : " elements"));
@@ -623,7 +930,11 @@ InspectResult groupSummary(const Context &context, const gamedata::Type &type, V
   if (!std::holds_alternative<Value::Array>(value.data)) {
     value.data = Value::Array{};
   }
-  std::get<Value::Array>(value.data).push_back(emptyValue(context.game_data, type.element));
+  // A record starts empty, showing its type's defaults until a field is set.
+  const gamedata::Type *element = findType(context, type.element);
+  const bool record = element != nullptr && element->kind == TypeKind::Record;
+  std::get<Value::Array>(value.data)
+      .push_back(record ? Value{Value::Object{}} : emptyValue(context.game_data, type.element));
   return instant(true);
 }
 
@@ -667,7 +978,7 @@ InspectResult valueRows(
     InspectResult result = groupSummary(context, *type, value);
     if (open) {
       result |= groupContents(context, *type, value, base);
-      ImGui::TreePop();
+      endGroup();
     }
     return result;
   }
@@ -691,7 +1002,7 @@ InspectResult valueRows(
       if (set) {
         result |= groupContents(context, *element, value, nullptr);
       }
-      ImGui::TreePop();
+      endGroup();
     }
     return result;
   }
@@ -704,7 +1015,8 @@ InspectResult valueRows(
 InspectResult inspect(
     const char *id, const gamedata::GameData &game_data, std::string_view type_name, Value &value,
     const InspectOptions &options) {
-  const Context context{.game_data = game_data};
+  std::vector<Scope> scopes;
+  const Context context{.game_data = game_data, .scopes = &scopes};
   const gamedata::Type *type = findType(context, type_name);
   const bool record = type != nullptr && type->kind == TypeKind::Record;
   const auto *members = std::get_if<Value::Object>(&value.data);
@@ -716,12 +1028,14 @@ InspectResult inspect(
   InspectResult result;
   ImGui::PushID(id);
   ImGui::BeginDisabled(options.read_only);
+  // Tree nodes indent their children by this when they open and close.
+  ImGui::PushStyleVar(ImGuiStyleVar_IndentSpacing, kLevelIndent);
   constexpr ImGuiTableFlags kFlags = ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_Resizable;
   // One table id for every inspector in a window so that they share their separator width.
   const ImGuiID table_id = ImHashStr("strafe::ui::inspect", 0, ImGui::GetCurrentWindow()->ID);
   if (ImGui::BeginTableEx("fields", table_id, 2, kFlags)) {
-    ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 0.4f);
-    ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch, 0.6f);
+    ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 0.5f);
+    ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch, 0.5f);
     if (record) {
       result = recordRows(context, *type, value, options.base, options.exposure, options.exposed_only);
     } else {
@@ -730,6 +1044,7 @@ InspectResult inspect(
     }
     ImGui::EndTable();
   }
+  ImGui::PopStyleVar();
   ImGui::EndDisabled();
   ImGui::PopID();
   return result;
@@ -780,6 +1095,9 @@ Value emptyValue(const gamedata::GameData &game_data, std::string_view type_name
     }
     return {};
   case TypeKind::Record: {
+    if (std::holds_alternative<Value::Object>(type->default_value.data)) {
+      return type->default_value;
+    }
     Value::Object members;
     for (const gamedata::Field &field : type->fields) {
       members.push_back({.key = field.name, .value = emptyValue(game_data, field.type)});

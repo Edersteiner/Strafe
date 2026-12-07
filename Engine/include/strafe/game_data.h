@@ -21,6 +21,9 @@ struct [[reflect]] Field {
   // The field's type by name, or empty when the type isn't described.
   std::string type;
   std::string help;
+  // The handle field whose resource this names a part of, like "model" for a
+  // mesh's name. Looked for in the field's record, then in the records it's in.
+  std::string part_of;
 };
 
 // A named value of an enum type.
@@ -45,8 +48,11 @@ struct [[reflect]] Type {
   std::string element;
   // How many elements an Array has.
   uint64_t count = 0;
-  // The resource kind a Handle refers to, like "mesh".
+  // The resource kind a Handle refers to, like "model".
   std::string resource;
+  // A record as it starts when nothing sets its fields, such as a Transform's
+  // scale of one. Null for other kinds.
+  json::Value default_value;
 };
 
 // A type that entity definitions can add to an entity.
@@ -82,7 +88,7 @@ struct [[reflect]] System {
 };
 
 // Bumped whenever a reader of an older file would misread a newer one.
-inline constexpr int64_t kFormatVersion = 1;
+inline constexpr int64_t kFormatVersion = 2;
 
 struct [[reflect, file("gamedata")]] GameData {
   int64_t format_version = kFormatVersion;

@@ -178,6 +178,8 @@ struct FieldDesc {
   TypeId type;
   // The comment above the field in its header, as one line.
   std::string_view help;
+  // The handle field whose resource this names a part of, see reflect::Field.
+  std::string_view part_of;
   // The field inside an object of the owning type.
   void *(*address)(void *object) = nullptr;
 };
@@ -208,8 +210,10 @@ struct TypeDesc {
   TypeId element;
   // How many elements an Array has.
   size_t count = 0;
-  // The resource kind a Handle refers to, like "mesh".
+  // The resource kind a Handle refers to, like "model".
   std::string_view resource;
+  // Writes a default constructed value, for a record that has one.
+  void (*write_default)(json::Writer out) = nullptr;
 
   const FieldDesc *findField(std::string_view field_name) const;
 };
@@ -267,6 +271,7 @@ template <typename T, size_t Index> FieldDesc TypeRegistry::fieldDesc() {
       .name = std::get<Index>(TypeInfo<T>::fields).name,
       .type = typeId<typename FieldType::MemberType>(),
       .help = std::get<Index>(TypeInfo<T>::fields).help,
+      .part_of = std::get<Index>(TypeInfo<T>::fields).part_of,
       .address = [](void *object) -> void * {
         return &(static_cast<T *>(object)->*std::get<Index>(TypeInfo<T>::fields).pointer);
       }};
@@ -303,12 +308,14 @@ void TypeRegistry::add() {
     desc.name = TypeInfo<T>::name;
     desc.kind = TypeKind::Record;
     desc.help = TypeInfo<T>::help;
+    if constexpr (std::default_initializable<T>) {
+      desc.write_default = [](json::Writer out) { json::write(out, T{}); };
+    }
     if constexpr (FileType<T>) {
       desc.file_extension = TypeInfo<T>::file_extension;
     }
     [&]<size_t... Indices>(std::index_sequence<Indices...>) {
-      (addFieldType<typename std::remove_cvref_t<decltype(std::get<Indices>(TypeInfo<T>::fields))>::MemberType>(),
-       ...);
+      (addFieldType<typename std::remove_cvref_t<decltype(std::get<Indices>(TypeInfo<T>::fields))>::MemberType>(), ...);
       (desc.fields.push_back(fieldDesc<T, Indices>()), ...);
     }(std::make_index_sequence<fieldCount<T>()>());
   } else if constexpr (ReflectedEnum<T>) {

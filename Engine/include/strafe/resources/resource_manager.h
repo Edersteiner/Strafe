@@ -1,14 +1,15 @@
 #pragma once
 
 #include "strafe/renderer/material.h"
-#include "strafe/renderer/mesh.h"
 #include "strafe/renderer/texture.h"
 #include "strafe/resources/handle.h"
+#include "strafe/resources/model.h"
 
 // A defaulted <=> returns std::strong_ordering, which needs this.
 #include <array>
 #include <compare> // IWYU pragma: keep
 #include <cstdint>
+#include <deque>
 #include <map>
 #include <optional>
 #include <string>
@@ -41,11 +42,12 @@ struct TextureKey {
 template <typename Resource> struct Traits;
 // kExtensions are the files a kind loads, and kBuiltins the paths it makes,
 // for tools that offer a choice of paths.
-template <> struct Traits<Mesh> {
-  using Id = renderer::MeshId;
+template <> struct Traits<Model> {
+  // Models live in the resource manager, so this points at one there.
+  using Id = const Model *;
   using Key = std::string;
-  static constexpr std::string_view kName = "mesh";
-  static constexpr std::array<std::string_view, 1> kExtensions{".obj"};
+  static constexpr std::string_view kName = "model";
+  static constexpr std::array<std::string_view, 2> kExtensions{".glb", ".gltf"};
   static constexpr std::array<std::string_view, 3> kBuiltins{"builtin:cube", "builtin:sphere", "builtin:plane"};
 };
 template <> struct Traits<Texture> {
@@ -53,8 +55,8 @@ template <> struct Traits<Texture> {
   using Key = TextureKey;
   static constexpr std::string_view kName = "texture";
   // What stb_image reads.
-  static constexpr std::array<std::string_view, 8> kExtensions{
-      ".png", ".jpg", ".jpeg", ".tga", ".bmp", ".psd", ".gif", ".hdr"};
+  static constexpr std::array<std::string_view, 8> kExtensions{".png", ".jpg", ".jpeg", ".tga",
+                                                               ".bmp", ".psd", ".gif",  ".hdr"};
   static constexpr std::array<std::string_view, 1> kBuiltins{"builtin:white"};
 };
 template <> struct Traits<Material> {
@@ -62,15 +64,16 @@ template <> struct Traits<Material> {
   using Key = std::string;
   static constexpr std::string_view kName = "material";
   static constexpr std::array<std::string_view, 1> kExtensions{".material"};
-  static constexpr std::array<std::string_view, 0> kBuiltins{};
+  static constexpr std::array<std::string_view, 1> kBuiltins{"builtin:default"};
 };
 
 template <typename Resource>
 concept Kind = requires { typename Traits<Resource>::Id; };
 
-// Loads meshes, textures and materials by path, once each. Paths are relative
+// Loads models, textures and materials by path, once each. Paths are relative
 // to the executable. "builtin:cube", "builtin:sphere" and "builtin:plane" are
-// the primitive meshes, and "builtin:white" is the default texture.
+// the primitive models, "builtin:white" is the default texture, and
+// "builtin:default" a plain white lit material.
 class ResourceManager {
 public:
   template <Kind Resource> struct Table {
@@ -139,12 +142,14 @@ private:
   static std::string_view keyPath(const std::string &key) { return key; }
   static std::string_view keyPath(const TextureKey &key) { return key.path; }
 
-  std::optional<renderer::MeshId> create(const std::string &path, Traits<Mesh> kind);
+  std::optional<const Model *> create(const std::string &path, Traits<Model> kind);
   std::optional<renderer::TextureId> create(const TextureKey &key, Traits<Texture> kind);
   std::optional<renderer::MaterialId> create(const std::string &path, Traits<Material> kind);
 
   renderer::Renderer *renderer_ = nullptr;
-  std::tuple<Table<Mesh>, Table<Texture>, Table<Material>> tables_;
+  std::tuple<Table<Model>, Table<Texture>, Table<Material>> tables_;
+  // Never shrinks while running, so a model's address lasts as long as the manager.
+  std::deque<Model> models_;
 };
 
 } // namespace strafe::resources
