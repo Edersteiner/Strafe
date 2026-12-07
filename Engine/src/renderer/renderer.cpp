@@ -234,7 +234,7 @@ bool Renderer::createFrameBuffers() {
 bool Renderer::createPipelines() {
   // The app's shaders come first, so it can add its own and replace engine
   // ones by name. The strafe.app rule stages both next to the exe.
-  std::vector<std::string> shader_directories{utils::basePath() + "shaders", utils::basePath() + "engine/shaders"};
+  std::vector<std::string> shader_directories{utils::contentRoot() + "shaders", utils::engineRoot() + "shaders"};
   if (!pipelines_.initialize(
           *device_, *frame_ring_, bindless_.layout(),
           {.push_constants = sizeof(PushConstants), .frame_data = sizeof(FrameData)}, std::move(shader_directories))) {

@@ -43,6 +43,8 @@ target("Strafe")
 --   shaders/         the app's own shaders, searched first
 --   assets/          the app's assets
 -- The app's shaders/ and assets/ sit next to its xmake.lua and are optional.
+-- Debug builds also get .strafe-sources.json, naming the folders these come
+-- from, which AppConfig::source_folders reads instead when they exist.
 --
 -- It also runs the binary with --dump-reflection to write
 -- .strafe/<name>.gamedata next to the xmake.lua, which is how the editor
@@ -79,6 +81,15 @@ rule("strafe.app")
         end
       end
       cprint("${green}[+]${clear} Staged runtime files for %s", target:name())
+
+      -- Where the staged files come from, for debug builds to read instead.
+      if is_mode("debug") then
+        import("core.base.json")
+        json.savefile(path.join(outdir, ".strafe-sources.json"), {
+          content = target:scriptdir(),
+          engine = path.join(os.projectdir(), "Engine"),
+        })
+      end
 
       -- false or "false", since editors flag a plain false as the wrong type.
       local game_data_value = target:values("strafe.gamedata")

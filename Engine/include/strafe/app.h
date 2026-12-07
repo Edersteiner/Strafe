@@ -4,6 +4,12 @@
 
 namespace strafe {
 
+#ifdef STRAFE_DEBUG
+inline constexpr bool kDebugBuild = true;
+#else
+inline constexpr bool kDebugBuild = false;
+#endif
+
 struct AppConfig {
   std::string title = "Strafe";
   // The window's starting size in screen coordinates.
@@ -14,6 +20,11 @@ struct AppConfig {
   bool draw_gizmos = false;
   std::string app_id;
   std::string organization;
+  // Reloads assets and shaders when their files change.
+  bool hot_reload = kDebugBuild;
+  // Reads assets and shaders from the folders the app was built from instead
+  // of the copies staged next to it, so edits to them reach the running app.
+  bool source_folders = kDebugBuild;
 };
 
 // Each game implements this. Engine, Input and Renderer are usable from

@@ -18,6 +18,11 @@ void setContentRoot(std::string root);
 // A path relative to the content root, like "assets/models/crate.glb".
 std::string contentPath(std::string_view relative_path);
 
+// Where the engine's own files are, like shaders/ and fonts/: the engine/
+// folder staged next to the executable. Ends with a separator.
+const std::string &engineRoot();
+void setEngineRoot(std::string root);
+
 std::vector<std::string_view> split(std::string_view s, char delim = ' ');
 
 // ASCII only.

@@ -1,6 +1,7 @@
 #include "application.h"
 
 #include "core/game_data.h"
+#include "core/source_folders.h"
 #include "strafe/app_data.h"
 #include "strafe/console.h"
 #include "strafe/core/json.h"
@@ -43,6 +44,10 @@ std::filesystem::path dataFolder(const AppConfig &config) {
 bool Application::initialize(const AppConfig &config) {
   data_folder_ = dataFolder(config);
   start_ticks_ns_ = SDL_GetTicksNS();
+  // Before anything loads, so every file comes from the same place.
+  if (config.source_folders) {
+    useSourceFolders();
+  }
   console_.initialize(input_);
 
   if (!registerGenerated()) {

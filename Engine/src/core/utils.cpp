@@ -37,16 +37,27 @@ std::string &contentRootSlot() {
   return root;
 }
 
+std::string &engineRootSlot() {
+  static std::string root = basePath() + "engine/";
+  return root;
+}
+
+std::string withSeparator(std::string root) {
+  if (!root.empty() && root.back() != '/' && root.back() != '\\') {
+    root += '/';
+  }
+  return root;
+}
+
 } // namespace
 
 const std::string &contentRoot() { return contentRootSlot(); }
 
-void setContentRoot(std::string root) {
-  if (!root.empty() && root.back() != '/' && root.back() != '\\') {
-    root += '/';
-  }
-  contentRootSlot() = std::move(root);
-}
+void setContentRoot(std::string root) { contentRootSlot() = withSeparator(std::move(root)); }
+
+const std::string &engineRoot() { return engineRootSlot(); }
+
+void setEngineRoot(std::string root) { engineRootSlot() = withSeparator(std::move(root)); }
 
 std::string contentPath(std::string_view relative_path) { return contentRoot() + std::string(relative_path); }
 

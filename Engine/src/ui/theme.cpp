@@ -146,13 +146,13 @@ void applyColors(ImGuiStyle &style) {
 }
 
 // Shipped in Engine/fonts and staged next to every app, so the UI looks the
-// same on every machine.
-constexpr std::string_view kRegularFont = "engine/fonts/Cantarell-Regular.otf";
-constexpr std::string_view kBoldFont = "engine/fonts/Cantarell-Bold.otf";
+// same on every machine. Relative to the engine root.
+constexpr std::string_view kRegularFont = "fonts/Cantarell-Regular.otf";
+constexpr std::string_view kBoldFont = "fonts/Cantarell-Bold.otf";
 // Merged into both, so strafe/ui/icons.h works in regular and bold text.
-constexpr std::string_view kIconFont = "engine/fonts/Phosphor-Fill.ttf";
+constexpr std::string_view kIconFont = "fonts/Phosphor-Fill.ttf";
 // For program output, whose columns only line up in a monospace font.
-constexpr std::string_view kMonoFont = "engine/fonts/MesloLGS-Regular.ttf";
+constexpr std::string_view kMonoFont = "fonts/MesloLGS-Regular.ttf";
 
 ImFont *&boldSlot() {
   static ImFont *font = nullptr;
@@ -169,7 +169,7 @@ constexpr float kTextOffsetY = -1.0f;
 constexpr float kIconOffsetY = 1.0f;
 
 ImFont *addFont(std::string_view relative_path, const ImFontConfig &config) {
-  const std::string path = utils::basePath() + std::string(relative_path);
+  const std::string path = utils::engineRoot() + std::string(relative_path);
   std::error_code error;
   if (!std::filesystem::exists(path, error)) {
     log::error("{}: a UI font is missing", path);
