@@ -47,7 +47,7 @@ void World::drawBrushes() const {
   for (const Brush &brush : map_.brushes) {
     const renderer::MaterialId material = Resources::get(brush.material);
     if (material.valid()) {
-      Renderer::draw({.mesh = cube, .material = material, .transform = brush.transform()});
+      Renderer::draw({.mesh = cube, .material = material, .transform = brush.transform().toMatrix()});
     }
   }
 }

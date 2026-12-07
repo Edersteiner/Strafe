@@ -1,6 +1,6 @@
 #pragma once
 
-#include "strafe/core/types/transform.h"
+#include "strafe/core/types/mat4.h"
 #include "strafe/core/types/vec3.h"
 #include "strafe/renderer/material.h"
 #include "strafe/renderer/mesh.h"
@@ -15,7 +15,9 @@ namespace strafe::renderer {
 struct DrawItem {
   MeshId mesh;
   MaterialId material;
-  Transform transform;
+  // Model space to world space. A matrix, since a model's parts put
+  // transforms together, which can shear in ways a Transform can't hold.
+  Mat4 transform;
 };
 
 struct DirectionalLight {

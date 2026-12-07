@@ -57,7 +57,7 @@ void MapScene::draw(const MapDocument &document) {
   for (const world::Brush &brush : document.brushes) {
     const renderer::MaterialId material = Resources::get(brush.material);
     if (material.valid()) {
-      Renderer::draw({.mesh = cube, .material = material, .transform = brush.transform()});
+      Renderer::draw({.mesh = cube, .material = material, .transform = brush.transform().toMatrix()});
     }
   }
   // The engine's render systems, the same ones the game runs.

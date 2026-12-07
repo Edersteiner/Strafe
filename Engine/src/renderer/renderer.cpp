@@ -491,7 +491,7 @@ void Renderer::recordScene(
     cmd.bindIndexBuffer(mesh.index_buffer);
     cmd.pushConstants(
         PushConstants{
-            .transform = toGlm(draw.transform.toMatrix()),
+            .transform = toGlm(draw.transform),
             .frame_data = view.frame_data,
             .material = materials_.address(draw.material, ctx.frame_slot),
             .vertex_buffer = mesh.vertex_buffer.address,

@@ -56,5 +56,5 @@ void AppTemplateName::onRender() {
   Renderer::draw(
       {.mesh = Renderer::primitive(renderer::Primitive::Cube),
        .material = material_,
-       .transform = {.rotation = Quat::fromAxisAngle(axis, angle_)}});
+       .transform = rotation(Quat::fromAxisAngle(axis, angle_))});
 }

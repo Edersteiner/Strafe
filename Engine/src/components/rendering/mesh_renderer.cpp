@@ -35,7 +35,7 @@ void drawMeshes(const Transform &transform, const MeshRenderer &mesh_renderer) {
   const renderer::MeshId mesh = Resources::get(mesh_renderer.mesh);
   const renderer::MaterialId material = mesh_renderer.drawMaterial();
   if (mesh.valid() && material.valid()) {
-    Renderer::draw({.mesh = mesh, .material = material, .transform = transform});
+    Renderer::draw({.mesh = mesh, .material = material, .transform = transform.toMatrix()});
   }
 }
 
