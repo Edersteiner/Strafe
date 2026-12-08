@@ -59,6 +59,12 @@ void EditorApp::onUpdate(float /*delta_seconds*/) {
   }
 }
 
+void EditorApp::onShutdown() {
+  // While the engine runs, since views watch files and free what they made
+  // through it.
+  views_.clear();
+}
+
 void EditorApp::onRender() {
   // Before anything draws, so no view is used after it's gone, and a view
   // closed since the last frame doesn't show for one more.

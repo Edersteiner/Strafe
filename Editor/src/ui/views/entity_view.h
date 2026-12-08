@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/document_file.h"
 #include "core/undo_history.h"
 #include "ui/orbit_camera.h"
 #include "ui/view.h"
@@ -40,6 +41,11 @@ public:
 private:
   // Reads the file again, which forgets unsaved changes and the undo history.
   void load();
+  // Shows the file's new version when another program changed it, or offers
+  // to while there are unsaved changes.
+  void checkDisk();
+  // As an undo step, so the version before stays one undo away.
+  void showDiskVersion(json::Value definition);
   // Build preview "world", only engine components can show.
   void buildPreview(bool frame = false);
   // Keeps the undo history and the preview up to date after an edit.
@@ -58,10 +64,14 @@ private:
   EditorApp &app_;
   std::string path_;
   std::string key_;
+  DocumentFile file_;
   // Empty when the file can't be read
   std::optional<json::Value> definition_;
 
   UndoHistory<json::Value> history_;
+  // The file's version after another program changed it, while this had
+  // unsaved changes, until Reload or Keep Mine.
+  std::optional<json::Value> disk_version_;
 
   ecs::Registry preview_;
   // The one entity in preview_, invalid while the file can't be read.

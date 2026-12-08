@@ -1,8 +1,6 @@
 #include "map/map_document.h"
 
 #include "strafe/core/json.h"
-#include "strafe/core/log.h"
-#include "strafe/core/utils.h"
 #include "strafe/resources.h"
 
 #include <filesystem>
@@ -14,20 +12,6 @@
 #include <variant>
 
 namespace strafe::editor {
-
-std::optional<MapDocument> loadMapDocument(std::string_view path) {
-  const std::optional<std::string> text = json::detail::readText(utils::contentPath(path));
-  return text ? json::fromString<MapDocument>(*text, path) : std::nullopt;
-}
-
-bool saveMapDocument(std::string_view path, const MapDocument &document) {
-  const std::optional<std::string> text = json::toString(document);
-  if (!text || !json::detail::writeText(utils::contentPath(path), *text)) {
-    log::error("{}: couldn't save the map", path);
-    return false;
-  }
-  return true;
-}
 
 namespace {
 

@@ -57,7 +57,7 @@ std::string_view originNote(const gamedata::Component *component) {
 } // namespace
 
 EntityView::EntityView(EditorApp &app, std::string path)
-    : app_(app), path_(std::move(path)), key_(keyOf(path_)), view_id_{ImHashStr(key_.c_str())} {
+    : app_(app), path_(std::move(path)), key_(keyOf(path_)), file_(path_), view_id_{ImHashStr(key_.c_str())} {
   load();
 }
 
@@ -65,11 +65,42 @@ std::string EntityView::title() const { return std::filesystem::path(path_).file
 
 void EntityView::load() {
   definition_ = std::nullopt;
-  if (const std::optional<std::string> text = json::detail::readText(utils::contentPath(path_))) {
+  disk_version_ = std::nullopt;
+  if (const std::optional<std::string> text = file_.read()) {
     definition_ = json::fromString<json::Value>(*text, path_);
   }
   history_.reset(definition_.value_or(json::Value{}));
   buildPreview(true);
+}
+
+void EntityView::checkDisk() {
+  const std::optional<std::string> text = file_.takeChange();
+  if (!text) {
+    return;
+  }
+  // A version that can't be read is logged, and the next change tries again.
+  std::optional<json::Value> changed = json::fromString<json::Value>(*text, path_);
+  if (!changed) {
+    return;
+  }
+  if (definition_ && history_.unsaved()) {
+    disk_version_ = std::move(changed);
+    return;
+  }
+  showDiskVersion(std::move(*changed));
+}
+
+void EntityView::showDiskVersion(json::Value definition) {
+  if (definition_) {
+    definition_ = std::move(definition);
+    history_.loaded(*definition_);
+  } else {
+    definition_ = std::move(definition);
+    history_.reset(*definition_);
+  }
+  disk_version_ = std::nullopt;
+  buildPreview();
+  log::info("{} changed on disk, so it was read again", path_);
 }
 
 bool EntityView::save() {
@@ -77,11 +108,12 @@ bool EntityView::save() {
     return false;
   }
   const std::optional<std::string> text = json::toString(*definition_);
-  if (!text || !json::detail::writeText(utils::contentPath(path_), *text)) {
+  if (!text || !file_.write(*text)) {
     log::error("{}: couldn't save the entity definition", path_);
     return false;
   }
   history_.saved();
+  disk_version_ = std::nullopt;
   log::info("Saved {}", path_);
   return true;
 }
@@ -156,6 +188,7 @@ void EntityView::apply(DocumentAction action) {
 }
 
 void EntityView::drawPanels(const ImGuiWindowClass &window_class) {
+  checkDisk();
   apply(documentShortcuts());
   drawComponents(window_class);
   drawViewport(window_class);
@@ -218,6 +251,18 @@ void EntityView::drawToolbar() {
   apply(
       documentButtons({.can_undo = history_.canUndo(), .can_redo = history_.canRedo(), .unsaved = history_.unsaved()}));
   ImGui::SetCursorPosY(below);
+  if (disk_version_) {
+    switch (diskChangeNotice()) {
+    case DiskChoice::Reload:
+      showDiskVersion(std::move(*disk_version_));
+      break;
+    case DiskChoice::KeepMine:
+      disk_version_ = std::nullopt;
+      break;
+    case DiskChoice::None:
+      break;
+    }
+  }
 }
 
 void EntityView::drawComponents(const ImGuiWindowClass &window_class) {

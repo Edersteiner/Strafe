@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -25,6 +26,31 @@ const Value *Value::find(std::string_view key) const {
 }
 
 Value *Value::find(std::string_view key) { return const_cast<Value *>(std::as_const(*this).find(key)); }
+
+// Through text, since the reader and writer only work on yyjson documents.
+std::optional<Value> toValue(detail::FunctionRef<void(Writer)> write, std::string_view source) {
+  detail::OutputDocument output(source);
+  write(output.root());
+  const std::optional<std::string> text = output.finish();
+  if (!text) {
+    return std::nullopt;
+  }
+  detail::InputDocument input(source);
+  Value value;
+  if (!input.parse(*text) || !json::read(input.root(), value)) {
+    return std::nullopt;
+  }
+  return value;
+}
+
+bool readValue(const Value &value, detail::FunctionRef<bool(Reader)> read, std::string_view source) {
+  const std::optional<std::string> text = toString(value);
+  if (!text) {
+    return false;
+  }
+  detail::InputDocument input(source);
+  return input.parse(*text) && read(input.root());
+}
 
 // Values nest, and forEachMember and forEachElement call back, so this
 // recurses. The depth is the document's, which yyjson has already parsed.

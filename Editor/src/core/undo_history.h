@@ -35,6 +35,16 @@ public:
     }
   }
 
+  // value came from the file, changed by another program. It's one undo
+  // step, so the version before stays one undo away, and it's saved, since
+  // the file holds it.
+  void loaded(const T &value) {
+    undo_.push_back(std::move(committed_));
+    revision_ = saved_revision_ = ++next_revision_;
+    committed_ = {.value = value, .revision = revision_};
+    redo_.clear();
+  }
+
   bool canUndo() const { return !undo_.empty(); }
   bool canRedo() const { return !redo_.empty(); }
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/document_file.h"
 #include "core/entity_definitions.h"
 #include "core/undo_history.h"
 #include "map/map_document.h"
@@ -42,6 +43,10 @@ public:
   void apply(DocumentAction action);
   bool save();
   DocumentState documentState() const;
+  // Another program changed the file while the document had unsaved
+  // changes, so the view offers Reload or Keep Mine.
+  bool changedOnDisk() const { return disk_version_.has_value(); }
+  void resolveDiskChange(DiskChoice choice);
 
   const std::optional<MapItem> &selection() const { return selection_; }
   void select(std::optional<MapItem> item) { selection_ = item; }
@@ -52,9 +57,10 @@ public:
   // without a Transform.
   std::optional<OrientedBox> boundsOf(MapItem item) const;
 
-  // Spawns the scene again when the document or a definition changed. Once a
-  // frame, before anything reads the scene.
-  void updateScene(const Project &project);
+  // Reads the file's new version when another program changed it, and
+  // spawns the scene again when the document or a definition changed. Once a
+  // frame, before anything reads the document or the scene.
+  void update(const Project &project);
   const MapScene &scene() const { return scene_; }
   // Into this frame's views.
   void drawScene() {
@@ -81,18 +87,23 @@ public:
 private:
   // Reads the file again, which forgets unsaved changes and the undo history.
   void load();
+  void checkDisk();
+  // As an undo step, so the version before stays one undo away.
+  void showDiskVersion(MapDocument document);
 
   std::string path_;
+  DocumentFile file_;
   std::optional<MapDocument> document_;
   UndoHistory<MapDocument> history_;
+  // The file's version after another program changed it, while the document
+  // had unsaved changes, until Reload or Keep Mine.
+  std::optional<MapDocument> disk_version_;
   std::optional<MapItem> selection_;
 
   DefinitionCache definitions_;
   MapScene scene_;
   bool scene_stale_ = true;
   bool scene_built_ = false;
-  // When to look for changed definition files next, in ImGui time.
-  double next_definition_check_ = 0.0;
 
   MapSettings settings_;
 };

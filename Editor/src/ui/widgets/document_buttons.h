@@ -22,4 +22,11 @@ DocumentAction documentShortcuts();
 // the line the cursor is on. Reloading with unsaved changes asks first.
 DocumentAction documentButtons(const DocumentState &state);
 
+enum class DiskChoice : uint8_t { None, Reload, KeepMine };
+
+// "Changed on disk" with Reload and Keep Mine buttons, on the cursor's line,
+// for a document whose file another program changed while it had unsaved
+// changes.
+DiskChoice diskChangeNotice();
+
 } // namespace strafe::editor

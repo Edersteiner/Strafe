@@ -134,7 +134,7 @@ void MapView::drawPanels(const ImGuiWindowClass &window_class) {
   // After every undo and redo, so the panels below draw the scene that
   // matches the document. Their own edits show from the next frame.
   if (const std::optional<Project> &project = app_.project()) {
-    context_.updateScene(*project);
+    context_.update(*project);
   }
   drawTools(window_class);
   drawOutliner(window_class);
@@ -220,6 +220,12 @@ void MapView::drawToolSettings(const ImGuiWindowClass &window_class) {
   ImGui::SetItemTooltip("The grid's cell size, in units");
 
   ImGui::SameLine();
+  if (context_.changedOnDisk()) {
+    ImGui::SeparatorEx(ImGuiSeparatorFlags_Vertical);
+    ImGui::SameLine();
+    context_.resolveDiskChange(diskChangeNotice());
+    ImGui::SameLine();
+  }
   context_.apply(documentButtons(context_.documentState()));
   ImGui::End();
 }

@@ -1,6 +1,7 @@
 #include "world/map_loader.h"
 
 #include "strafe/core/json.h"
+#include "strafe/core/json_value.h"
 #include "strafe/core/log.h"
 #include "strafe/core/utils.h"
 #include "strafe/ecs/registry.h"
@@ -14,6 +15,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace strafe::world {
 
@@ -35,7 +37,7 @@ loadDefinition(DefinitionCache &definitions, const std::string &path, const ecs:
 
 bool placeEntity(
     json::Reader placement, DefinitionCache &definitions, const ecs::ComponentRegistry &components,
-    ecs::Registry &registry) {
+    ecs::Registry &registry, PlacedEntity &placed) {
   // The definition is read first, since overrides can only name its components.
   static constexpr std::array<std::string_view, 2> kFields{"entity", "overrides"};
   EntityDefinition *definition = nullptr;
@@ -43,7 +45,7 @@ bool placeEntity(
   bool ok = placement.forEachMember("a placement", [&](std::string_view key, json::Reader member) {
     if (key == "entity") {
       has_entity = true;
-      std::string path;
+      std::string &path = placed.definition;
       if (!member.readString(path)) {
         return false;
       }
@@ -68,15 +70,22 @@ bool placeEntity(
     return false;
   }
 
-  const ecs::Entity spawned = definition->spawn(registry);
+  json::Value text;
+  if (!json::read(placement, text)) {
+    return false;
+  }
+  placed.text = json::toString(text).value_or("");
+  placed.entity = definition->spawn(registry);
   return placement.forEachMember("a placement", [&](std::string_view key, json::Reader member) {
-    return key != "overrides" || definition->applyOverrides(registry, spawned, member);
+    return key != "overrides" || definition->applyOverrides(registry, placed.entity, member);
   });
 }
 
 } // namespace
 
-bool loadMap(const std::string &path, const ecs::ComponentRegistry &components, ecs::Registry &registry, Map &map) {
+bool loadMap(
+    const std::string &path, const ecs::ComponentRegistry &components, ecs::Registry &registry, Map &map,
+    std::vector<PlacedEntity> &placed, std::vector<std::string> &definitions) {
   if (!path.ends_with(kMapExtension)) {
     log::error("{}: a map is a {} file", path, kMapExtension);
     return false;
@@ -91,9 +100,10 @@ bool loadMap(const std::string &path, const ecs::ComponentRegistry &components, 
   }
 
   map = {.path = path};
-  DefinitionCache definitions;
+  placed.clear();
+  DefinitionCache cache;
   static constexpr std::array<std::string_view, 3> kFields{"name", "brushes", "entities"};
-  return document.root().forEachMember("a map", [&](std::string_view key, json::Reader member) {
+  const bool ok = document.root().forEachMember("a map", [&](std::string_view key, json::Reader member) {
     if (key == "name") {
       return member.readString(map.name);
     }
@@ -102,12 +112,17 @@ bool loadMap(const std::string &path, const ecs::ComponentRegistry &components, 
     }
     if (key == "entities") {
       return member.forEachElement([&](size_t /*index*/, json::Reader placement) {
-        return placeEntity(placement, definitions, components, registry);
+        return placeEntity(placement, cache, components, registry, placed.emplace_back());
       });
     }
     member.unknownName("a field of a map", key, kFields);
     return false;
   });
+  definitions.clear();
+  for (const auto &[definition, loaded] : cache) {
+    definitions.push_back(definition);
+  }
+  return ok;
 }
 
 } // namespace strafe::world

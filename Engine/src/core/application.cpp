@@ -128,7 +128,7 @@ bool Application::registerGenerated() {
   generated::registerEngineComponents(components_);
   components_.setOrigin(reflect::Origin::Game);
   generated::registerAppComponents(components_);
-  world_.initialize(components_);
+  world_.initialize(components_, file_watcher_);
 
   generated::registerEngineSystems(systems_);
   systems_.setOrigin(reflect::Origin::Game);

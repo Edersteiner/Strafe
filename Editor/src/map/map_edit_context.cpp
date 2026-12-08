@@ -2,38 +2,82 @@
 
 #include "core/project.h"
 
+#include "strafe/core/json.h"
 #include "strafe/core/log.h"
-
-#include <imgui.h>
 
 #include <string>
 #include <utility>
 
 namespace strafe::editor {
 
-namespace {
-
-// How often to look for definition files saved since the scene was spawned.
-constexpr double kDefinitionCheckSeconds = 1.0;
-
-} // namespace
-
-MapEditContext::MapEditContext(std::string path) : path_(std::move(path)) { load(); }
+MapEditContext::MapEditContext(std::string path) : path_(std::move(path)), file_(path_) { load(); }
 
 void MapEditContext::load() {
-  document_ = loadMapDocument(path_);
+  const std::optional<std::string> text = file_.read();
+  document_ = text ? json::fromString<MapDocument>(*text, path_) : std::nullopt;
   history_.reset(document_.value_or(MapDocument{}));
+  disk_version_ = std::nullopt;
   selection_ = std::nullopt;
   scene_stale_ = true;
 }
 
 bool MapEditContext::save() {
-  if (!document_ || !saveMapDocument(path_, *document_)) {
+  if (!document_) {
+    return false;
+  }
+  const std::optional<std::string> text = json::toString(*document_);
+  if (!text || !file_.write(*text)) {
+    log::error("{}: couldn't save the map", path_);
     return false;
   }
   history_.saved();
+  disk_version_ = std::nullopt;
   log::info("Saved {}", path_);
   return true;
+}
+
+void MapEditContext::resolveDiskChange(DiskChoice choice) {
+  if (!disk_version_) {
+    return;
+  }
+  if (choice == DiskChoice::Reload) {
+    showDiskVersion(std::move(*disk_version_));
+  } else if (choice == DiskChoice::KeepMine) {
+    disk_version_ = std::nullopt;
+  }
+}
+
+void MapEditContext::checkDisk() {
+  const std::optional<std::string> text = file_.takeChange();
+  if (!text) {
+    return;
+  }
+  // A version that can't be read is logged, and the next change tries again.
+  std::optional<MapDocument> changed = json::fromString<MapDocument>(*text, path_);
+  if (!changed) {
+    return;
+  }
+  if (document_ && history_.unsaved()) {
+    disk_version_ = std::move(changed);
+    return;
+  }
+  showDiskVersion(std::move(*changed));
+}
+
+void MapEditContext::showDiskVersion(MapDocument document) {
+  if (document_) {
+    document_ = std::move(document);
+    history_.loaded(*document_);
+  } else {
+    document_ = std::move(document);
+    history_.reset(*document_);
+  }
+  disk_version_ = std::nullopt;
+  if (selection_ && !contains(*document_, *selection_)) {
+    selection_ = std::nullopt;
+  }
+  scene_stale_ = true;
+  log::info("{} changed on disk, so it was read again", path_);
 }
 
 void MapEditContext::edited(bool changed, bool finished) {
@@ -105,15 +149,12 @@ std::optional<OrientedBox> MapEditContext::boundsOf(MapItem item) const {
       .transform = {.position = (brush.min + brush.max) * 0.5f}, .half_size = (brush.max - brush.min) * 0.5f};
 }
 
-void MapEditContext::updateScene(const Project &project) {
+void MapEditContext::update(const Project &project) {
+  checkDisk();
   if (!document_) {
     return;
   }
-  const double now = ImGui::GetTime();
-  if (now >= next_definition_check_) {
-    next_definition_check_ = now + kDefinitionCheckSeconds;
-    scene_stale_ = definitions_.forgetChanged() || scene_stale_;
-  }
+  scene_stale_ = definitions_.forgetChanged() || scene_stale_;
   if (scene_stale_) {
     scene_.rebuild(*document_, definitions_, project);
     scene_stale_ = false;

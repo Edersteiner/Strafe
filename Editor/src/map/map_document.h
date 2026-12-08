@@ -56,10 +56,6 @@ template <typename T> json::Value jsonOf(const T &value) {
   return text ? json::fromString<json::Value>(*text).value_or(json::Value{}) : json::Value{};
 }
 
-// Logs why when the file can't be read.
-std::optional<MapDocument> loadMapDocument(std::string_view path);
-bool saveMapDocument(std::string_view path, const MapDocument &document);
-
 // Whether the item is still in the document, after an undo or a removal.
 bool contains(const MapDocument &document, MapItem item);
 // Removes the item. Later items of its kind move down one index.

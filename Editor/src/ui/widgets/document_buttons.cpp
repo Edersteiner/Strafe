@@ -1,6 +1,7 @@
 #include "ui/widgets/document_buttons.h"
 
 #include "strafe/ui/icons.h"
+#include "strafe/ui/theme.h"
 #include "strafe/ui/widgets/buttons.h"
 
 #include <imgui.h>
@@ -77,6 +78,28 @@ DocumentAction documentButtons(const DocumentState &state) {
     ImGui::EndPopup();
   }
   return action;
+}
+
+DiskChoice diskChangeNotice() {
+  DiskChoice choice = DiskChoice::None;
+  ImGui::AlignTextToFramePadding();
+  ImGui::PushStyleColor(ImGuiCol_Text, ui::color(ui::Color::Warning));
+  ImGui::TextUnformatted(ui::icon::kWarning);
+  ImGui::SameLine();
+  ImGui::TextUnformatted("Changed on disk");
+  ImGui::PopStyleColor();
+  ImGui::SetItemTooltip("Another program changed the file while this had unsaved changes");
+  ImGui::SameLine();
+  if (ui::flatButton("Reload")) {
+    choice = DiskChoice::Reload;
+  }
+  ImGui::SetItemTooltip("Show the file's version. Undo brings back yours");
+  ImGui::SameLine(0.0f, 0.0f);
+  if (ui::flatButton("Keep Mine")) {
+    choice = DiskChoice::KeepMine;
+  }
+  ImGui::SetItemTooltip("Keep this version, which saving writes over the file");
+  return choice;
 }
 
 } // namespace strafe::editor

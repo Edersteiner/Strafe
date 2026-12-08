@@ -22,6 +22,7 @@ public:
   bool onInit() override;
   void onUpdate(float delta_seconds) override;
   void onRender() override;
+  void onShutdown() override;
 
   bool openProject(const std::filesystem::path &path);
   // Asks for a game folder with the system's dialog, then opens it.

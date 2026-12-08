@@ -13,7 +13,6 @@
 
 #include <algorithm>
 #include <string>
-#include <system_error>
 #include <utility>
 #include <variant>
 
@@ -22,12 +21,6 @@ namespace strafe::editor {
 namespace {
 
 constexpr std::string_view kExposed = "exposed";
-
-std::optional<std::filesystem::file_time_type> writeTime(const std::string &path) {
-  std::error_code error;
-  const std::filesystem::file_time_type time = std::filesystem::last_write_time(utils::contentPath(path), error);
-  return error ? std::nullopt : std::optional(time);
-}
 
 } // namespace
 
@@ -154,7 +147,8 @@ const json::Value *DefinitionCache::find(const Project &project, const std::stri
     if (builtin != project.game_data.builtin_entities.end()) {
       entry.definition = builtin->definition;
     } else {
-      entry.write_time = writeTime(path);
+      // Unwatched when the entry is erased, so it is there to mark.
+      entry.watch = Engine::watchFile(utils::contentPath(path), [this, path] { entries_.at(path).changed = true; });
       if (const std::optional<std::string> text = json::detail::readText(utils::contentPath(path))) {
         entry.definition = json::fromString<json::Value>(*text, path);
       }
@@ -164,11 +158,20 @@ const json::Value *DefinitionCache::find(const Project &project, const std::stri
   return found->second.definition ? &*found->second.definition : nullptr;
 }
 
+DefinitionCache::~DefinitionCache() {
+  for (const auto &[path, entry] : entries_) {
+    Engine::unwatchFile(entry.watch);
+  }
+}
+
 bool DefinitionCache::forgetChanged() {
   const size_t before = entries_.size();
-  std::erase_if(entries_, [](const auto &entry) {
-    const auto &[path, cached] = entry;
-    return cached.write_time && writeTime(path) != cached.write_time;
+  std::erase_if(entries_, [](const auto &item) {
+    const auto &[path, entry] = item;
+    if (entry.changed) {
+      Engine::unwatchFile(entry.watch);
+    }
+    return entry.changed;
   });
   return entries_.size() != before;
 }

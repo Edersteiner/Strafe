@@ -1,9 +1,9 @@
 #pragma once
 
+#include "strafe/core/file_watcher.h"
 #include "strafe/core/json_value.h"
 #include "strafe/ecs/entity.h"
 
-#include <filesystem>
 #include <functional>
 #include <map>
 #include <optional>
@@ -56,6 +56,12 @@ bool readComponent(
 // .entity file or one of the game's built-in definitions.
 class DefinitionCache {
 public:
+  DefinitionCache() = default;
+  ~DefinitionCache();
+  // The watches call back into the cache, so it stays where it is.
+  DefinitionCache(const DefinitionCache &) = delete;
+  DefinitionCache &operator=(const DefinitionCache &) = delete;
+
   // Null when the file can't be read, which is logged once.
   const json::Value *find(const Project &project, const std::string &path);
   // Forgets files that changed on disk, so the next find reads them again.
@@ -65,8 +71,9 @@ public:
 private:
   struct Entry {
     std::optional<json::Value> definition;
-    // Unset for built-in definitions, which no file holds.
-    std::optional<std::filesystem::file_time_type> write_time;
+    // Invalid for built-in definitions, which no file holds.
+    WatchId watch;
+    bool changed = false;
   };
 
   std::map<std::string, Entry, std::less<>> entries_;
