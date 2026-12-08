@@ -34,6 +34,7 @@ void ResourceManager::shutdown() {
   std::apply([this](const auto &...tables) { (unwatch(tables), ...); }, tables_);
   tables_ = {};
   models_.clear();
+  free_models_.clear();
   renderer_ = nullptr;
 }
 
@@ -69,23 +70,38 @@ template <Kind Resource> Handle<Resource> ResourceManager::acquire(Traits<Resour
 
 template <Kind Resource> void ResourceManager::unwatch(const Table<Resource> &resources) {
   for (const typename Table<Resource>::Slot &slot : resources.slots) {
-    watcher_->unwatch(slot.watch);
+    for (const WatchId watch : slot.watches) {
+      watcher_->unwatch(watch);
+    }
   }
 }
 
 template <Kind Resource> void ResourceManager::watch(uint32_t index) {
   typename Table<Resource>::Slot &slot = mutableTable<Resource>().slots[index];
+  for (const WatchId watch : slot.watches) {
+    watcher_->unwatch(watch);
+  }
+  slot.watches.clear();
   const std::string_view path = keyPath(slot.key);
   if (path.starts_with(kBuiltinPrefix)) {
     return;
   }
-  slot.watch =
-      watcher_->watch(utils::contentPath(path), [this, index] { mutableTable<Resource>().slots[index].dirty = true; });
+  std::vector<std::string> files{std::string(path)};
+  if constexpr (std::same_as<Resource, Model>) {
+    if (slot.id) {
+      files.insert(files.end(), (*slot.id)->files.begin(), (*slot.id)->files.end());
+    }
+  }
+  for (const std::string &file : files) {
+    slot.watches.push_back(watcher_->watch(
+        utils::contentPath(file), [this, index] { mutableTable<Resource>().slots[index].dirty = true; }));
+  }
 }
 
 void ResourceManager::reloadDirty() {
   reloadTable<Texture>();
   reloadTable<Material>();
+  reloadTable<Model>();
 }
 
 template <Kind Resource> void ResourceManager::reloadTable() {
@@ -113,7 +129,9 @@ template <Kind Resource> void ResourceManager::reloadTable() {
       log::info("Reloaded {} {}", Traits<Resource>::kName, path);
     } else {
       log::warn("{}: keeps the {} loaded before", path, Traits<Resource>::kName);
+      continue;
     }
+    watch<Resource>(static_cast<uint32_t>(index));
   }
 }
 
@@ -122,7 +140,13 @@ std::optional<const Model *> ResourceManager::create(const std::string &path, Tr
   if (!model) {
     return std::nullopt;
   }
-  return &models_.emplace_back(std::move(*model));
+  if (free_models_.empty()) {
+    return &models_.emplace_back(std::move(*model));
+  }
+  Model *reused = free_models_.back();
+  free_models_.pop_back();
+  *reused = std::move(*model);
+  return reused;
 }
 
 std::optional<renderer::TextureId> ResourceManager::create(const TextureKey &key, Traits<Texture> /*kind*/) {
@@ -139,6 +163,17 @@ bool ResourceManager::replace(renderer::TextureId target, renderer::TextureId so
 
 bool ResourceManager::replace(renderer::MaterialId target, renderer::MaterialId source, Traits<Material> /*kind*/) {
   return renderer_->replaceMaterial(target, source);
+}
+
+bool ResourceManager::replace(const Model *target, const Model *source, Traits<Model> /*kind*/) {
+  // Every model is one of models_, which aren't const, and handing them out
+  // as const keeps games from changing them.
+  auto *replaced = const_cast<Model *>(target);
+  auto *fresh = const_cast<Model *>(source);
+  resources::replaceModel(*renderer_, *replaced, std::move(*fresh));
+  *fresh = {};
+  free_models_.push_back(fresh);
+  return true;
 }
 
 template <Kind Resource> void ResourceManager::write(json::Writer out, Handle<Resource> handle) const {

@@ -18,4 +18,9 @@ class ResourceManager;
 // material of its own gets "builtin:default".
 std::optional<Model> loadModel(ResourceManager &resources, renderer::Renderer &renderer, const std::string &path);
 
+// Gives target source's meshes, and frees what target made for itself. Its
+// materials keep their ids, taking source's values by index, so instances
+// made from them keep following them.
+void replaceModel(renderer::Renderer &renderer, Model &target, Model source);
+
 } // namespace strafe::resources

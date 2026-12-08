@@ -24,6 +24,13 @@ struct ModelMesh {
 // each placed in the model with a material of its own.
 struct Model {
   std::vector<ModelMesh> meshes;
+  // What the model made for itself, freed with it. Primitives and the
+  // resources it loaded by path are shared, so they aren't here.
+  std::vector<renderer::MeshId> own_meshes;
+  std::vector<renderer::MaterialId> own_materials;
+  std::vector<renderer::TextureId> own_textures;
+  // Files it was read from besides its own, like a .gltf's buffers.
+  std::vector<std::string> files;
 };
 
 } // namespace strafe::resources

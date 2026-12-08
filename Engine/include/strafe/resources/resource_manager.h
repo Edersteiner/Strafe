@@ -86,8 +86,9 @@ public:
       uint32_t generation = 1;
       // Empty when loading failed.
       std::optional<Id> id;
-      // Invalid for a built-in path, which has no file.
-      WatchId watch;
+      // On its file and any others it was read from. None for a built-in
+      // path, which has no file.
+      std::vector<WatchId> watches;
       // The file changed, so the resource is loaded again at the next
       // reloadDirty, however many changes there were.
       bool dirty = false;
@@ -149,6 +150,7 @@ private:
   }
 
   template <Kind Resource> Handle<Resource> acquire(Traits<Resource>::Key key);
+  // Watches the slot's files again, which can change with each load.
   template <Kind Resource> void watch(uint32_t index);
   template <Kind Resource> void unwatch(const Table<Resource> &resources);
   template <Kind Resource> void reloadTable();
@@ -163,12 +165,15 @@ private:
   // Puts the freshly loaded source where target is, so target's id stays.
   bool replace(renderer::TextureId target, renderer::TextureId source, Traits<Texture> kind);
   bool replace(renderer::MaterialId target, renderer::MaterialId source, Traits<Material> kind);
+  bool replace(const Model *target, const Model *source, Traits<Model> kind);
 
   renderer::Renderer *renderer_ = nullptr;
   FileWatcher *watcher_ = nullptr;
   std::tuple<Table<Model>, Table<Texture>, Table<Material>> tables_;
   // Never shrinks while running, so a model's address lasts as long as the manager.
   std::deque<Model> models_;
+  // Emptied by a reload, for the next model to reuse.
+  std::vector<Model *> free_models_;
 };
 
 } // namespace strafe::resources

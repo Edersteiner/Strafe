@@ -43,6 +43,8 @@ struct GltfModel {
   std::vector<GltfMesh> meshes;
   std::vector<GltfMaterial> materials;
   std::vector<GltfImage> images;
+  // The buffer files beside a .gltf, relative to the content root.
+  std::vector<std::string> buffer_files;
 };
 
 // Reads a .gltf or .glb file relative to the content root. Every triangle

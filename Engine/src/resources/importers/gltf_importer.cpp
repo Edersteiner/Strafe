@@ -274,6 +274,15 @@ std::optional<GltfModel> importGltf(const std::string &path) {
   }
 
   GltfModel model;
+  for (const cgltf_buffer &buffer : std::span(data->buffers, data->buffers_count)) {
+    // A .glb's own buffer has no uri, and a data: uri is inside the file.
+    if (buffer.uri != nullptr && !std::string_view(buffer.uri).starts_with("data:")) {
+      std::string uri = buffer.uri;
+      uri.resize(cgltf_decode_uri(uri.data()));
+      model.buffer_files.push_back(
+          (std::filesystem::path(path).parent_path() / uri).lexically_normal().generic_string());
+    }
+  }
   for (size_t i = 0; i < data->images_count; ++i) {
     std::optional<GltfImage> image = imageOf(data->images[i], path, i);
     model.images.push_back(image ? std::move(*image) : GltfImage{});

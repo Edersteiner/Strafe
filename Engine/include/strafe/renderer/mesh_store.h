@@ -31,12 +31,16 @@ public:
   // Destruction goes through the frame ring's deletion queue.
   void shutdown();
 
-  // Uploads the mesh once. The returned id stays valid until shutdown.
+  // Uploads the mesh once. The returned id stays valid until destroy or
+  // shutdown. Ids are never reused, so a destroyed one stays invalid.
   std::optional<MeshId> create(std::span<const Vertex> vertices, std::span<const uint32_t> indices);
+  // Frees the buffers once no frame in flight draws with them. Primitives
+  // are shared, so they can't be destroyed.
+  void destroy(MeshId id);
   // Created on first use. Invalid if that failed.
   MeshId primitive(Primitive primitive);
 
-  bool valid(MeshId id) const { return id.index < meshes_.size(); }
+  bool valid(MeshId id) const { return id.index < meshes_.size() && meshes_[id.index].vertex_buffer.handle; }
   const Mesh &get(MeshId id) const { return meshes_[id.index]; }
 
 private:

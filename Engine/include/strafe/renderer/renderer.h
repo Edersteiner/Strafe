@@ -49,10 +49,13 @@ public:
   // flushes the destruction deferred here.
   void shutdown();
 
-  // Uploads the mesh once. The returned id stays valid until shutdown.
+  // Uploads the mesh once. The returned id stays valid until destroyMesh or
+  // shutdown.
   std::optional<MeshId> createMesh(std::span<const Vertex> vertices, std::span<const uint32_t> indices) {
     return meshes_.create(vertices, indices);
   }
+  // Frees it once no frame in flight draws with it. Draws of it are skipped.
+  void destroyMesh(MeshId mesh) { meshes_.destroy(mesh); }
   MeshId primitive(Primitive primitive) { return meshes_.primitive(primitive); }
   // Nothing for an invalid mesh.
   std::optional<MeshBounds> meshBounds(MeshId mesh) const {
@@ -60,8 +63,11 @@ public:
   }
 
   // Uploads the texture once with a full mip chain. The returned id stays
-  // valid until shutdown.
+  // valid until destroyTexture or shutdown.
   std::optional<TextureId> createTexture(const TextureData &data, ColorSpace color_space);
+  // Frees it once no frame in flight samples it. Materials still naming it
+  // sample the default texture.
+  void destroyTexture(TextureId texture);
 
   // 1x1 white, so an untextured draw keeps its plain color.
   TextureId defaultTexture() const { return textures_.defaultTexture(); }

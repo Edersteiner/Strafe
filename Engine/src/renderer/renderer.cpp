@@ -310,6 +310,13 @@ std::optional<TextureId> Renderer::createTexture(const TextureData &data, ColorS
   return textures_.create(data, color_space);
 }
 
+void Renderer::destroyTexture(TextureId texture) {
+  textures_.destroy(texture);
+  // Its slot is freed and can go to another texture, so they pack the
+  // default one instead.
+  materials_.textureChanged(texture);
+}
+
 void Renderer::reloadShaders() {
   for (const gfx::ShaderId shader : pipelines_.reloadDirty()) {
     materials_.shaderChanged(shader);

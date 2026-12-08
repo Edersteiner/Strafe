@@ -21,7 +21,9 @@ void MeshStore::initialize(gfx::Device &device, gfx::FrameRing &frame_ring, gfx:
 
 void MeshStore::shutdown() {
   for (const Mesh &mesh : meshes_) {
-    deferDestroy(mesh);
+    if (mesh.vertex_buffer.handle) {
+      deferDestroy(mesh);
+    }
   }
   meshes_.clear();
   primitives_ = {};
@@ -79,6 +81,20 @@ std::optional<MeshId> MeshStore::create(std::span<const Vertex> vertices, std::s
 
   meshes_.push_back(mesh);
   return MeshId{.index = static_cast<uint32_t>(meshes_.size() - 1)};
+}
+
+void MeshStore::destroy(MeshId id) {
+  if (!valid(id)) {
+    return;
+  }
+  for (const std::optional<MeshId> &primitive : primitives_) {
+    if (primitive && primitive->index == id.index) {
+      log::error("A primitive mesh can't be destroyed");
+      return;
+    }
+  }
+  deferDestroy(meshes_[id.index]);
+  meshes_[id.index] = {};
 }
 
 MeshId MeshStore::primitive(Primitive primitive) {

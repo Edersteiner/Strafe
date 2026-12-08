@@ -9,12 +9,14 @@
 #include "strafe/renderer/renderer.h"
 #include "strafe/resources/resource_manager.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <filesystem>
 #include <format>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace strafe::resources {
@@ -49,6 +51,19 @@ builtinModel(renderer::Renderer &renderer, const std::string &path, renderer::Ma
   return std::nullopt;
 }
 
+// Frees what the model made for itself, once no frame in flight uses it.
+void freeOwned(renderer::Renderer &renderer, const Model &model) {
+  for (const renderer::MeshId mesh : model.own_meshes) {
+    renderer.destroyMesh(mesh);
+  }
+  for (const renderer::MaterialId material : model.own_materials) {
+    renderer.destroyMaterial(material);
+  }
+  for (const renderer::TextureId texture : model.own_textures) {
+    renderer.destroyTexture(texture);
+  }
+}
+
 std::optional<Model> fromGltf(
     ResourceManager &resources, renderer::Renderer &renderer, const std::string &path,
     renderer::MaterialId default_material) {
@@ -56,11 +71,17 @@ std::optional<Model> fromGltf(
   if (!gltf) {
     return std::nullopt;
   }
+  Model model{.files = gltf->buffer_files};
   // Images that fail to load leave the material untextured, and are logged.
   std::vector<std::optional<renderer::TextureId>> textures;
   for (const GltfImage &image : gltf->images) {
     if (image.data) {
-      textures.push_back(renderer.createTexture(*image.data, renderer::ColorSpace::Srgb));
+      const std::optional<renderer::TextureId> texture =
+          renderer.createTexture(*image.data, renderer::ColorSpace::Srgb);
+      if (texture) {
+        model.own_textures.push_back(*texture);
+      }
+      textures.push_back(texture);
     } else if (!image.path.empty()) {
       const renderer::TextureId texture = resources.get(resources.loadTexture(image.path, renderer::ColorSpace::Srgb));
       textures.push_back(texture.valid() ? std::optional(texture) : std::nullopt);
@@ -71,18 +92,22 @@ std::optional<Model> fromGltf(
   std::vector<renderer::MaterialId> materials;
   for (const GltfMaterial &material : gltf->materials) {
     const std::optional<renderer::TextureId> albedo = material.image ? textures[*material.image] : std::nullopt;
-    materials.push_back(
-        createLitMaterial(renderer, {.tint = material.base_color, .albedo = albedo, .sampler = material.sampler})
-            .value_or(default_material));
+    const std::optional<renderer::MaterialId> lit =
+        createLitMaterial(renderer, {.tint = material.base_color, .albedo = albedo, .sampler = material.sampler});
+    if (lit) {
+      model.own_materials.push_back(*lit);
+    }
+    materials.push_back(lit.value_or(default_material));
   }
 
-  Model model;
   for (const GltfMesh &mesh : gltf->meshes) {
     const std::optional<renderer::MeshId> id = renderer.createMesh(mesh.data.vertices, mesh.data.indices);
     if (!id) {
       log::error("{}: can't create mesh '{}'", path, mesh.name);
+      freeOwned(renderer, model);
       return std::nullopt;
     }
+    model.own_meshes.push_back(*id);
     model.meshes.push_back({
         .name = mesh.name,
         .mesh = *id,
@@ -106,6 +131,28 @@ std::optional<Model> loadModel(ResourceManager &resources, renderer::Renderer &r
   }
   log::error("{}: a model is a .glb or .gltf file", path);
   return std::nullopt;
+}
+
+void replaceModel(renderer::Renderer &renderer, Model &target, Model source) {
+  // Each of source's materials moves into the old id at its index, and its
+  // meshes are pointed at that id.
+  const size_t kept = std::min(target.own_materials.size(), source.own_materials.size());
+  for (size_t i = 0; i < kept; ++i) {
+    const renderer::MaterialId old_id = target.own_materials[i];
+    const renderer::MaterialId new_id = source.own_materials[i];
+    if (!renderer.replaceMaterial(old_id, new_id)) {
+      continue;
+    }
+    for (ModelMesh &mesh : source.meshes) {
+      if (mesh.material == new_id) {
+        mesh.material = old_id;
+      }
+    }
+    source.own_materials[i] = old_id;
+  }
+  target.own_materials.erase(target.own_materials.begin(), target.own_materials.begin() + static_cast<ptrdiff_t>(kept));
+  freeOwned(renderer, target);
+  target = std::move(source);
 }
 
 } // namespace strafe::resources
