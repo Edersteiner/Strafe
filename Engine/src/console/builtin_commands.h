@@ -67,7 +67,13 @@ template <> struct Argument<SystemName> {
 // Shows whether a system runs, or turns it on or off.
 [[command("system")]] void systemEnabled(const SystemName &name, std::optional<bool> enabled);
 
-// Lists the loaded meshes, textures and materials by path.
+// Shows whether changed files are reloaded, or turns it on or off.
+[[command]] void hotReload(std::optional<bool> on);
+
+// Reloads every watched file, changed or not.
+[[command]] void reload();
+
+// Lists the loaded models, textures and materials by path.
 [[command]] void resources();
 
 // Loads a map at the start of the next frame, or shows the loaded one.

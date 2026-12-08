@@ -1,5 +1,6 @@
 #pragma once
 
+#include "strafe/core/file_watcher.h"
 #include "strafe/gfx/shader_compiler.h"
 #include "strafe/gfx/shader_reflection.h"
 
@@ -59,8 +60,8 @@ public:
   PipelineManager &operator=(const PipelineManager &) = delete;
 
   bool initialize(
-      Device &device, FrameRing &frame_ring, VkDescriptorSetLayout bindless_layout, SharedStructSizes shared_sizes,
-      std::vector<std::string> shader_directories);
+      Device &device, FrameRing &frame_ring, FileWatcher &watcher, VkDescriptorSetLayout bindless_layout,
+      SharedStructSizes shared_sizes, std::vector<std::string> shader_directories);
   // Destruction goes through the frame ring's deletion queue.
   void shutdown();
 
@@ -73,6 +74,12 @@ public:
   // Searched first from now on. Shaders already loaded keep their files.
   void addShaderDirectory(std::string directory) { compiler_.addSearchPath(std::move(directory)); }
 
+  // Compiles every shader whose files changed again, once each, and swaps
+  // in its new pipeline under the same id. One that fails logs why and keeps
+  // the pipeline it had until its files change again. Returns the shaders
+  // that changed. Runs between frames.
+  std::vector<ShaderId> reloadDirty();
+
   // Binds the pipeline and applies its dynamic state.
   void bind(CommandList &cmd, ShaderId id) const;
 
@@ -83,13 +90,23 @@ private:
   struct Shader {
     ShaderReflection reflection;
     VkPipeline pipeline = VK_NULL_HANDLE;
+    // On every file it was built from.
+    std::vector<WatchId> watches;
+    // One of its files changed, so it's compiled again at the next
+    // reloadDirty, however many changed.
+    bool dirty = false;
   };
 
+  // The pipeline for the compiled shader, after checking it against its pass.
+  VkPipeline build(const CompiledShader &compiled) const;
   bool validate(const CompiledShader &shader, const PassDesc &pass) const;
   VkPipeline createPipeline(const CompiledShader &shader, const PassDesc &pass) const;
+  void watchFiles(ShaderId id, const std::vector<std::string> &files);
+  void destroyPipeline(VkPipeline pipeline);
 
   Device *device_ = nullptr;
   FrameRing *frame_ring_ = nullptr;
+  FileWatcher *watcher_ = nullptr;
   ShaderCompiler compiler_;
   VkPipelineLayout layout_ = VK_NULL_HANDLE;
   SharedStructSizes shared_sizes_;

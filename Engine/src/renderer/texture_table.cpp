@@ -125,6 +125,22 @@ void TextureTable::destroy(TextureId id) {
   textures_[id.index] = {};
 }
 
+bool TextureTable::replace(TextureId target, TextureId source) {
+  if (!valid(target) || !valid(source) || target == source) {
+    log::error("replace needs two different valid textures");
+    return false;
+  }
+  if (target.index == default_texture_.index) {
+    log::error("The default texture can't be replaced");
+    return false;
+  }
+  // The old image may still be sampled by a frame in flight.
+  deferDestroy(textures_[target.index]);
+  textures_[target.index] = textures_[source.index];
+  textures_[source.index] = {};
+  return true;
+}
+
 uint32_t TextureTable::slot(TextureId id) const {
   const TextureId resolved = valid(id) ? id : default_texture_;
   return textures_[resolved.index].bindless_slot;

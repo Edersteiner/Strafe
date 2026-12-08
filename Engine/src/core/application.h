@@ -3,6 +3,7 @@
 #include "console/console_manager.h"
 #include "input/input_manager.h"
 #include "strafe/app.h"
+#include "strafe/core/file_watcher.h"
 #include "strafe/core/type_registry.h"
 #include "strafe/ecs/component_registry.h"
 #include "strafe/ecs/system.h"
@@ -54,6 +55,7 @@ public:
   float time() const;
   void quit() { running_ = false; }
   ui::PerfOverlay &perfOverlay() { return perf_overlay_; }
+  FileWatcher &fileWatcher() { return file_watcher_; }
 
 private:
   bool registerGenerated();
@@ -78,6 +80,7 @@ private:
   // The latest frame's, for the render stage's systems.
   float delta_seconds_ = 0.0f;
   console::ConsoleManager console_;
+  FileWatcher file_watcher_;
   ui::PerfOverlay perf_overlay_;
   // Text from a key that triggered an engine action is dropped so the key
   // that closes the console doesn't type into it.

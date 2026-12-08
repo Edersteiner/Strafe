@@ -1,5 +1,6 @@
 #pragma once
 
+#include "strafe/core/file_watcher.h"
 #include "strafe/renderer/material.h"
 #include "strafe/renderer/texture.h"
 #include "strafe/resources/handle.h"
@@ -85,6 +86,11 @@ public:
       uint32_t generation = 1;
       // Empty when loading failed.
       std::optional<Id> id;
+      // Invalid for a built-in path, which has no file.
+      WatchId watch;
+      // The file changed, so the resource is loaded again at the next
+      // reloadDirty, however many changes there were.
+      bool dirty = false;
     };
 
     std::vector<Slot> slots;
@@ -97,9 +103,14 @@ public:
   ResourceManager(const ResourceManager &) = delete;
   ResourceManager &operator=(const ResourceManager &) = delete;
 
-  void initialize(renderer::Renderer &renderer);
+  void initialize(renderer::Renderer &renderer, FileWatcher &watcher);
   // Forgets every resource. The renderer frees their GPU data at its shutdown.
   void shutdown();
+
+  // Loads every resource whose file changed again, keeping its handle and
+  // id, so whatever uses it shows the new version. One that fails keeps the
+  // version it had. Runs between frames.
+  void reloadDirty();
 
   // The same path gives the same handle. Null after logging why when loading
   // fails, and a path that failed isn't tried again.
@@ -138,6 +149,9 @@ private:
   }
 
   template <Kind Resource> Handle<Resource> acquire(Traits<Resource>::Key key);
+  template <Kind Resource> void watch(uint32_t index);
+  template <Kind Resource> void unwatch(const Table<Resource> &resources);
+  template <Kind Resource> void reloadTable();
 
   static std::string_view keyPath(const std::string &key) { return key; }
   static std::string_view keyPath(const TextureKey &key) { return key.path; }
@@ -146,7 +160,12 @@ private:
   std::optional<renderer::TextureId> create(const TextureKey &key, Traits<Texture> kind);
   std::optional<renderer::MaterialId> create(const std::string &path, Traits<Material> kind);
 
+  // Puts the freshly loaded source where target is, so target's id stays.
+  bool replace(renderer::TextureId target, renderer::TextureId source, Traits<Texture> kind);
+  bool replace(renderer::MaterialId target, renderer::MaterialId source, Traits<Material> kind);
+
   renderer::Renderer *renderer_ = nullptr;
+  FileWatcher *watcher_ = nullptr;
   std::tuple<Table<Model>, Table<Texture>, Table<Material>> tables_;
   // Never shrinks while running, so a model's address lasts as long as the manager.
   std::deque<Model> models_;

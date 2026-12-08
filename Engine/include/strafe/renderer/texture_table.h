@@ -47,6 +47,11 @@ public:
 
   void destroy(TextureId id);
 
+  // Moves source's image into target, so target's id shows the new image,
+  // and source becomes invalid. The bindless slot changes, so materials
+  // sampling target must be packed again.
+  bool replace(TextureId target, TextureId source);
+
   // An invalid or destroyed id falls back to the default texture, because
   // sampling an empty slot is undefined behaviour on the GPU.
   uint32_t slot(TextureId id) const;

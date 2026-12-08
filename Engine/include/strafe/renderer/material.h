@@ -70,10 +70,23 @@ public:
   // Fails when material, parameter name or value is invalid.
   bool set(MaterialId id, std::string_view name, const MaterialParam &value);
 
+  // The texture's bindless slot changed, so every material that sets it is
+  // rebuilt at the next upload.
+  void textureChanged(TextureId texture);
+  // The shader's layout may have changed, so every material of it gets a
+  // block of the new size and is rebuilt at the next upload. Values the
+  // layout no longer has are kept, in case the field comes back.
+  void shaderChanged(gfx::ShaderId shader);
+  // Moves source's shader, parent and values into target, so target's id
+  // draws the new version, and source becomes invalid. target's instances
+  // follow its new values, and its new shader. Fails and destroys source
+  // when its parent is one of target's instances.
+  bool replace(MaterialId target, MaterialId source);
+
   bool valid(MaterialId id) const { return id.index < materials_.size() && materials_[id.index].alive; }
   gfx::ShaderId shader(MaterialId id) const;
 
-  // Brings this frame's buffer up to date.
+  // Rebuilds the dirty materials and brings this frame's buffer up to date.
   bool upload(uint32_t frame_slot);
 
   // The material's block in this frame's buffer, 0 when its shader has none
@@ -86,12 +99,18 @@ private:
   struct Material {
     gfx::ShaderId shader;
     uint32_t offset = 0;
+    // Of its block, which is its shader's layout size until that shader
+    // changes and shaderChanged catches up.
+    uint32_t size = 0;
     // Invalid for a material made from a shader.
     MaterialId parent;
     bool alive = true;
     // Only what was set on this material, not what it inherits. Kept so hot
     // reload can re-pack by name into a changed layout.
     std::unordered_map<std::string, MaterialParam> values;
+    // Something its block was packed from changed, so the block is rebuilt
+    // once at the next upload, however many changes there were.
+    bool dirty = false;
   };
 
   struct Block {
@@ -100,9 +119,20 @@ private:
   };
 
   MaterialId add(Material material);
+  // Shader defaults, with every texture packed as the default one.
+  void packDefaults(const Material &material);
+  // Packs the block again from its shader, its parent's block and its own
+  // values, parents before their instances, which copy their blocks.
+  void rebuildDirty();
+  void rebuild(const Material &material);
   // Reuses a freed block of the same size, so instances of one shader recycle
   // each other's space.
   uint32_t allocate(uint32_t size);
+  void free(const Material &material);
+  // Gives the material the shader and a block of its layout's size, rebuilt
+  // at the next upload. Adds the names of values the layout can't take to lost.
+  void retarget(Material &material, gfx::ShaderId shader, std::vector<std::string> &lost);
+  void warnLost(gfx::ShaderId shader, const std::vector<std::string> &lost) const;
   void pack(const Material &material, const gfx::MaterialField &field, const MaterialParam &value);
   // Gives the value to every instance below parent that doesn't set it.
   void packChildren(MaterialId parent, const gfx::MaterialField &field, const MaterialParam &value);

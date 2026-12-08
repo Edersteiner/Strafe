@@ -4,6 +4,9 @@
 #include "resources/loaders/model_loader.h"
 #include "resources/loaders/texture_loader.h"
 #include "strafe/core/json.h"
+#include "strafe/core/log.h"
+#include "strafe/core/utils.h"
+#include "strafe/renderer/renderer.h"
 
 #include <array>
 #include <filesystem>
@@ -11,6 +14,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 namespace strafe::resources {
@@ -21,9 +25,13 @@ std::string normalize(std::string_view path) { return std::filesystem::path(path
 
 } // namespace
 
-void ResourceManager::initialize(renderer::Renderer &renderer) { renderer_ = &renderer; }
+void ResourceManager::initialize(renderer::Renderer &renderer, FileWatcher &watcher) {
+  renderer_ = &renderer;
+  watcher_ = &watcher;
+}
 
 void ResourceManager::shutdown() {
+  std::apply([this](const auto &...tables) { (unwatch(tables), ...); }, tables_);
   tables_ = {};
   models_.clear();
   renderer_ = nullptr;
@@ -52,9 +60,61 @@ template <Kind Resource> Handle<Resource> ResourceManager::acquire(Traits<Resour
     resources.slots.push_back({.key = key});
     found = resources.by_key.emplace(key, index).first;
     resources.slots[index].id = create(key, Traits<Resource>{});
+    // Failures too, so fixing the file loads it.
+    watch<Resource>(index);
   }
   const typename Table<Resource>::Slot &slot = resources.slots[found->second];
   return slot.id ? Handle<Resource>{.index = found->second, .generation = slot.generation} : Handle<Resource>{};
+}
+
+template <Kind Resource> void ResourceManager::unwatch(const Table<Resource> &resources) {
+  for (const typename Table<Resource>::Slot &slot : resources.slots) {
+    watcher_->unwatch(slot.watch);
+  }
+}
+
+template <Kind Resource> void ResourceManager::watch(uint32_t index) {
+  typename Table<Resource>::Slot &slot = mutableTable<Resource>().slots[index];
+  const std::string_view path = keyPath(slot.key);
+  if (path.starts_with(kBuiltinPrefix)) {
+    return;
+  }
+  slot.watch =
+      watcher_->watch(utils::contentPath(path), [this, index] { mutableTable<Resource>().slots[index].dirty = true; });
+}
+
+void ResourceManager::reloadDirty() {
+  reloadTable<Texture>();
+  reloadTable<Material>();
+}
+
+template <Kind Resource> void ResourceManager::reloadTable() {
+  Table<Resource> &resources = mutableTable<Resource>();
+  // By index, since loading can add slots.
+  for (size_t index = 0; index < resources.slots.size(); ++index) {
+    if (!resources.slots[index].dirty) {
+      continue;
+    }
+    resources.slots[index].dirty = false;
+    const typename Table<Resource>::Key key = resources.slots[index].key;
+    const std::string_view path = keyPath(key);
+    std::optional<typename Traits<Resource>::Id> fresh = create(key, Traits<Resource>{});
+    typename Table<Resource>::Slot &slot = resources.slots[index];
+    if (!fresh) {
+      if (slot.id) {
+        log::warn("{}: keeps the {} loaded before", path, Traits<Resource>::kName);
+      }
+      continue;
+    }
+    if (!slot.id) {
+      slot.id = fresh;
+      log::info("Loaded {} {}", Traits<Resource>::kName, path);
+    } else if (replace(*slot.id, *fresh, Traits<Resource>{})) {
+      log::info("Reloaded {} {}", Traits<Resource>::kName, path);
+    } else {
+      log::warn("{}: keeps the {} loaded before", path, Traits<Resource>::kName);
+    }
+  }
 }
 
 std::optional<const Model *> ResourceManager::create(const std::string &path, Traits<Model> /*kind*/) {
@@ -71,6 +131,14 @@ std::optional<renderer::TextureId> ResourceManager::create(const TextureKey &key
 
 std::optional<renderer::MaterialId> ResourceManager::create(const std::string &path, Traits<Material> /*kind*/) {
   return resources::loadMaterial(*this, *renderer_, path);
+}
+
+bool ResourceManager::replace(renderer::TextureId target, renderer::TextureId source, Traits<Texture> /*kind*/) {
+  return renderer_->replaceTexture(target, source);
+}
+
+bool ResourceManager::replace(renderer::MaterialId target, renderer::MaterialId source, Traits<Material> /*kind*/) {
+  return renderer_->replaceMaterial(target, source);
 }
 
 template <Kind Resource> void ResourceManager::write(json::Writer out, Handle<Resource> handle) const {

@@ -21,6 +21,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 namespace strafe {
@@ -48,6 +49,7 @@ bool Application::initialize(const AppConfig &config) {
   if (config.source_folders) {
     useSourceFolders();
   }
+  file_watcher_.setEnabled(config.hot_reload);
   console_.initialize(input_);
 
   if (!registerGenerated()) {
@@ -191,11 +193,11 @@ bool Application::initializeVulkan() {
     log::error("Failed to initialize frame ring");
     return false;
   }
-  if (!renderer_.initialize(device_, swapchain_, frame_ring_)) {
+  if (!renderer_.initialize(device_, swapchain_, frame_ring_, file_watcher_)) {
     log::error("Failed to initialize renderer");
     return false;
   }
-  resources_.initialize(renderer_);
+  resources_.initialize(renderer_, file_watcher_);
   return true;
 }
 
@@ -237,6 +239,11 @@ void Application::run() {
     }
     renderer_.beginFrame(time());
     console_.update();
+    // After the console, so a reload command takes effect this frame.
+    file_watcher_.poll();
+    // Shaders first, since a reloaded material reads its shader's layout.
+    renderer_.reloadShaders();
+    resources_.reloadDirty();
 
     const uint64_t now_ns = SDL_GetTicksNS();
     delta_seconds_ = static_cast<float>(now_ns - last_ticks_ns) / 1'000'000'000.0f;
@@ -349,6 +356,17 @@ bool Engine::perfOverlayShown() { return application().perfOverlay().shown; }
 void Engine::showPerfOverlay(bool shown) { application().perfOverlay().shown = shown; }
 float Engine::time() { return application().time(); }
 void Engine::quit() { application().quit(); }
+WatchId Engine::watchFile(const std::filesystem::path &file, FileWatcher::ChangeFn on_change) {
+  return application().fileWatcher().watch(file, std::move(on_change));
+}
+void Engine::unwatchFile(WatchId id) { application().fileWatcher().unwatch(id); }
+bool Engine::hotReload() { return application().fileWatcher().enabled(); }
+void Engine::setHotReload(bool on) { application().fileWatcher().setEnabled(on); }
+size_t Engine::reloadAll() {
+  FileWatcher &watcher = application().fileWatcher();
+  watcher.changeAll();
+  return watcher.count();
+}
 
 void Engine::setContentRoot(const std::filesystem::path &folder) {
   utils::setContentRoot(folder.string());

@@ -1,5 +1,8 @@
 #pragma once
 
+#include "strafe/core/file_watcher.h"
+
+#include <cstddef>
 #include <filesystem>
 
 namespace strafe {
@@ -37,6 +40,19 @@ public:
   // tool like the editor, which works on a game in another folder. Anything
   // loaded before keeps the files it came from.
   static void setContentRoot(const std::filesystem::path &folder);
+
+  // Calls on_change at the start of a frame once the file has changed, while
+  // hot reload is on. The path is used as given, so a game's file goes
+  // through utils::contentPath.
+  static WatchId watchFile(const std::filesystem::path &file, FileWatcher::ChangeFn on_change);
+  static void unwatchFile(WatchId id);
+  // Whether watched files are checked for changes. AppConfig::hot_reload
+  // sets it at startup.
+  static bool hotReload();
+  static void setHotReload(bool on);
+  // Calls back for every watched file at the start of the next frame, even
+  // while hot reload is off. Returns how many there are.
+  static size_t reloadAll();
 
   // Seconds since the engine started.
   static float time();

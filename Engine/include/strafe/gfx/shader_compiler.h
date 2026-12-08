@@ -26,6 +26,8 @@ struct CompiledStage {
 struct CompiledShader {
   std::vector<CompiledStage> stages;
   ShaderReflection reflection;
+  // Every file it was built from: its own and the ones it imports.
+  std::vector<std::string> files;
 };
 
 // Compiles Slang shaders to SPIR-V. Shaders are found by module name in the
@@ -47,6 +49,9 @@ public:
   std::optional<CompiledShader> compile(std::string_view module_name);
   // Before the others, so its shaders replace theirs by name.
   void addSearchPath(std::string search_path);
+  // Forgets every module compiled so far, so the next compiles read their
+  // files again.
+  bool resetSession();
 
 private:
   bool createSession();
@@ -54,8 +59,8 @@ private:
   slang::IGlobalSession *global_session_ = nullptr;
   // One session for every compile, so modules a shader imports (the strafe
   // library) are parsed and checked once instead of once per shader. A
-  // session never reloads a module it already has, so hot reload will need a
-  // fresh one.
+  // session never reloads a module it already has, so hot reload makes a
+  // fresh one with resetSession.
   slang::ISession *session_ = nullptr;
   std::vector<std::string> search_paths_;
 };

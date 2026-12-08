@@ -5,6 +5,7 @@
 #include <slang-com-ptr.h>
 #include <slang.h>
 
+#include <algorithm>
 #include <array>
 #include <cctype>
 #include <cstring>
@@ -299,6 +300,15 @@ bool reflectMaterial(slang::ProgramLayout *layout, ShaderReflection &reflection)
   return true;
 }
 
+void addDependencies(slang::IModule *module, std::vector<std::string> &files) {
+  for (SlangInt32 i = 0; i < module->getDependencyFileCount(); ++i) {
+    std::string file = module->getDependencyFilePath(i);
+    if (std::ranges::find(files, file) == files.end()) {
+      files.push_back(std::move(file));
+    }
+  }
+}
+
 } // namespace
 
 ShaderCompiler::~ShaderCompiler() { shutdown(); }
@@ -325,6 +335,14 @@ void ShaderCompiler::shutdown() {
     global_session_->release();
     global_session_ = nullptr;
   }
+}
+
+bool ShaderCompiler::resetSession() {
+  if (session_) {
+    session_->release();
+    session_ = nullptr;
+  }
+  return createSession();
 }
 
 bool ShaderCompiler::createSession() {
@@ -388,6 +406,9 @@ std::optional<CompiledShader> ShaderCompiler::compile(std::string_view module_na
     return std::nullopt;
   }
 
+  CompiledShader shader;
+  addDependencies(module, shader.files);
+
   // The module itself, then every entry point it defines.
   std::vector<Slang::ComPtr<slang::IComponentType>> components{Slang::ComPtr<slang::IComponentType>(module)};
   const SlangInt32 defined_count = module->getDefinedEntryPointCount();
@@ -419,6 +440,7 @@ std::optional<CompiledShader> ShaderCompiler::compile(std::string_view module_na
     }
     components.emplace_back(standard);
     components.emplace_back(entry_point.get());
+    addDependencies(standard, shader.files);
   }
 
   std::vector<slang::IComponentType *> raw_components;
@@ -442,7 +464,6 @@ std::optional<CompiledShader> ShaderCompiler::compile(std::string_view module_na
   }
 
   slang::ProgramLayout *layout = linked->getLayout();
-  CompiledShader shader;
   shader.reflection.name = name;
   slang::TypeLayoutReflection *push_type = pushConstantType(layout);
   shader.reflection.push_constant_size = push_type ? static_cast<uint32_t>(push_type->getSize()) : 0;

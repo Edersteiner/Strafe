@@ -27,6 +27,7 @@ struct TextureId {
   uint32_t index = UINT32_MAX;
 
   bool valid() const { return index != UINT32_MAX; }
+  bool operator==(const TextureId &) const = default;
 };
 
 } // namespace strafe::renderer

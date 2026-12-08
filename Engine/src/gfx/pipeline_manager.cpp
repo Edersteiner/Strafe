@@ -7,6 +7,7 @@
 #include "strafe/gfx/vk_check.h"
 
 #include "vulkan/vulkan_core.h"
+#include <algorithm>
 #include <array>
 #include <cassert>
 
@@ -69,10 +70,11 @@ bool hasStage(const CompiledShader &shader, VkShaderStageFlagBits stage) {
 } // namespace
 
 bool PipelineManager::initialize(
-    Device &device, FrameRing &frame_ring, VkDescriptorSetLayout bindless_layout, SharedStructSizes shared_sizes,
-    std::vector<std::string> shader_directories) {
+    Device &device, FrameRing &frame_ring, FileWatcher &watcher, VkDescriptorSetLayout bindless_layout,
+    SharedStructSizes shared_sizes, std::vector<std::string> shader_directories) {
   device_ = &device;
   frame_ring_ = &frame_ring;
+  watcher_ = &watcher;
   shared_sizes_ = shared_sizes;
   if (shared_sizes_.push_constants > kPushConstantRangeSize) {
     log::error(
@@ -98,14 +100,15 @@ void PipelineManager::shutdown() {
   if (!device_) {
     return;
   }
-  const VkDevice device = device_->logicalDevice();
-  for (Shader &shader : shaders_) {
-    if (shader.pipeline) {
-      frame_ring_->deferDestroy([device, pipeline = shader.pipeline] { vkDestroyPipeline(device, pipeline, nullptr); });
+  for (const Shader &shader : shaders_) {
+    destroyPipeline(shader.pipeline);
+    for (const WatchId watch : shader.watches) {
+      watcher_->unwatch(watch);
     }
   }
   shaders_.clear();
   if (layout_) {
+    const VkDevice device = device_->logicalDevice();
     frame_ring_->deferDestroy([device, layout = layout_] { vkDestroyPipelineLayout(device, layout, nullptr); });
     layout_ = VK_NULL_HANDLE;
   }
@@ -129,21 +132,11 @@ std::optional<ShaderId> PipelineManager::load(std::string_view name) {
   if (!compiled) {
     return std::nullopt;
   }
-  const ShaderReflection &reflection = compiled->reflection;
-
-  const auto pass = passes_.find(reflection.pass);
-  if (pass == passes_.end()) {
-    log::error("Shader {}: [Pass(\"{}\")] is not a registered pass", name, reflection.pass);
-    return std::nullopt;
-  }
-  if (!validate(*compiled, pass->second)) {
-    return std::nullopt;
-  }
-
-  const VkPipeline pipeline = createPipeline(*compiled, pass->second);
+  const VkPipeline pipeline = build(*compiled);
   if (!pipeline) {
     return std::nullopt;
   }
+  const ShaderReflection &reflection = compiled->reflection;
 
   log::debug(
       "Shader {}: pass {}, blend {}, cull {}, depth {}, {} color output(s), {} byte push constants, {} byte frame data",
@@ -155,7 +148,76 @@ std::optional<ShaderId> PipelineManager::load(std::string_view name) {
   }
 
   shaders_.push_back({.reflection = reflection, .pipeline = pipeline});
-  return ShaderId{.index = static_cast<uint32_t>(shaders_.size() - 1)};
+  const ShaderId id{.index = static_cast<uint32_t>(shaders_.size() - 1)};
+  watchFiles(id, compiled->files);
+  return id;
+}
+
+std::vector<ShaderId> PipelineManager::reloadDirty() {
+  std::vector<ShaderId> changed;
+  if (std::ranges::none_of(shaders_, &Shader::dirty)) {
+    return changed;
+  }
+  if (!compiler_.resetSession()) {
+    return changed;
+  }
+  for (uint32_t index = 0; index < shaders_.size(); ++index) {
+    if (!shaders_[index].dirty) {
+      continue;
+    }
+    // Cleared even when compiling fails, so a broken shader reports its
+    // errors once instead of every frame.
+    shaders_[index].dirty = false;
+    const std::string name = shaders_[index].reflection.name;
+    std::optional<CompiledShader> compiled = compiler_.compile(name);
+    const VkPipeline pipeline = compiled ? build(*compiled) : VK_NULL_HANDLE;
+    if (!compiled || !pipeline) {
+      log::warn("Shader {}: keeps the pipeline it had", name);
+      continue;
+    }
+    Shader &shader = shaders_[index];
+    destroyPipeline(shader.pipeline);
+    shader.pipeline = pipeline;
+    shader.reflection = std::move(compiled->reflection);
+    const ShaderId id{.index = index};
+    watchFiles(id, compiled->files);
+    changed.push_back(id);
+    log::info("Reloaded shader {}", name);
+  }
+  return changed;
+}
+
+VkPipeline PipelineManager::build(const CompiledShader &compiled) const {
+  const ShaderReflection &reflection = compiled.reflection;
+  const auto pass = passes_.find(reflection.pass);
+  if (pass == passes_.end()) {
+    log::error("Shader {}: [Pass(\"{}\")] is not a registered pass", reflection.name, reflection.pass);
+    return VK_NULL_HANDLE;
+  }
+  if (!validate(compiled, pass->second)) {
+    return VK_NULL_HANDLE;
+  }
+  return createPipeline(compiled, pass->second);
+}
+
+void PipelineManager::watchFiles(ShaderId id, const std::vector<std::string> &files) {
+  Shader &shader = shaders_[id.index];
+  for (const WatchId watch : shader.watches) {
+    watcher_->unwatch(watch);
+  }
+  shader.watches.clear();
+  for (const std::string &file : files) {
+    shader.watches.push_back(watcher_->watch(file, [this, id] { shaders_[id.index].dirty = true; }));
+  }
+}
+
+void PipelineManager::destroyPipeline(VkPipeline pipeline) {
+  if (!pipeline) {
+    return;
+  }
+  // A frame in flight may still draw with it.
+  frame_ring_->deferDestroy(
+      [device = device_->logicalDevice(), pipeline] { vkDestroyPipeline(device, pipeline, nullptr); });
 }
 
 void PipelineManager::bind(CommandList &cmd, ShaderId id) const {

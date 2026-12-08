@@ -43,7 +43,7 @@ public:
   Renderer(const Renderer &) = delete;
   Renderer &operator=(const Renderer &) = delete;
 
-  bool initialize(gfx::Device &device, gfx::Swapchain &swapchain, gfx::FrameRing &frame_ring);
+  bool initialize(gfx::Device &device, gfx::Swapchain &swapchain, gfx::FrameRing &frame_ring, FileWatcher &watcher);
 
   // Must run after vkDeviceWaitIdle and before FrameRing::shutdown, which
   // flushes the destruction deferred here.
@@ -66,8 +66,15 @@ public:
   // 1x1 white, so an untextured draw keeps its plain color.
   TextureId defaultTexture() const { return textures_.defaultTexture(); }
 
+  // Shows source's image under target's id, for every material sampling it,
+  // and frees the old image once no frame uses it. source becomes invalid.
+  bool replaceTexture(TextureId target, TextureId source);
+
   // Compiles shaders/<name>.slang and builds its pipeline.
   std::optional<gfx::ShaderId> loadShader(std::string_view name);
+  // Compiles the shaders whose files changed again, and rebuilds their
+  // materials for the new layout. Runs between frames.
+  void reloadShaders();
   const gfx::ShaderReflection &shaderReflection(gfx::ShaderId shader) const { return pipelines_.reflection(shader); }
 
   std::optional<MaterialId> createMaterial(gfx::ShaderId shader);
@@ -76,6 +83,9 @@ public:
   std::optional<MaterialId> createMaterialInstance(MaterialId parent);
   // Frees it at the next beginFrame, so draws already queued still render.
   void destroyMaterial(MaterialId material);
+  // Shows source's shader and values under target's id, and its instances
+  // follow. source becomes invalid.
+  bool replaceMaterial(MaterialId target, MaterialId source) { return materials_.replace(target, source); }
   gfx::ShaderId materialShader(MaterialId material) const { return materials_.shader(material); }
 
   // Sets one material field by name.
@@ -141,7 +151,7 @@ private:
   void destroyView(View &view);
   void sortDraws(const FrameDesc &desc);
   bool createFrameBuffers();
-  bool createPipelines();
+  bool createPipelines(FileWatcher &watcher);
 
   // render() records every barrier, the passes only record their draws.
   void recordScene(gfx::CommandList &cmd, const gfx::FrameContext &ctx, const FrameDesc &desc, const FrameView &view);

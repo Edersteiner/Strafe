@@ -90,7 +90,8 @@ VkExtent2D scaledExtent(VkExtent2D extent, float scale) {
 
 } // namespace
 
-bool Renderer::initialize(gfx::Device &device, gfx::Swapchain &swapchain, gfx::FrameRing &frame_ring) {
+bool Renderer::initialize(
+    gfx::Device &device, gfx::Swapchain &swapchain, gfx::FrameRing &frame_ring, FileWatcher &watcher) {
   device_ = &device;
   swapchain_ = &swapchain;
   frame_ring_ = &frame_ring;
@@ -115,7 +116,7 @@ bool Renderer::initialize(gfx::Device &device, gfx::Swapchain &swapchain, gfx::F
   if (!gizmos_.initialize(device, frame_ring)) {
     return false;
   }
-  if (!createPipelines()) {
+  if (!createPipelines(watcher)) {
     log::error("Failed to create the pipelines");
     return false;
   }
@@ -231,12 +232,12 @@ bool Renderer::createFrameBuffers() {
   return true;
 }
 
-bool Renderer::createPipelines() {
+bool Renderer::createPipelines(FileWatcher &watcher) {
   // The app's shaders come first, so it can add its own and replace engine
   // ones by name. The strafe.app rule stages both next to the exe.
   std::vector<std::string> shader_directories{utils::contentRoot() + "shaders", utils::engineRoot() + "shaders"};
   if (!pipelines_.initialize(
-          *device_, *frame_ring_, bindless_.layout(),
+          *device_, *frame_ring_, watcher, bindless_.layout(),
           {.push_constants = sizeof(PushConstants), .frame_data = sizeof(FrameData)}, std::move(shader_directories))) {
     return false;
   }
@@ -307,6 +308,20 @@ bool Renderer::setParam(MaterialId material, std::string_view name, const Materi
 
 std::optional<TextureId> Renderer::createTexture(const TextureData &data, ColorSpace color_space) {
   return textures_.create(data, color_space);
+}
+
+void Renderer::reloadShaders() {
+  for (const gfx::ShaderId shader : pipelines_.reloadDirty()) {
+    materials_.shaderChanged(shader);
+  }
+}
+
+bool Renderer::replaceTexture(TextureId target, TextureId source) {
+  if (!textures_.replace(target, source)) {
+    return false;
+  }
+  materials_.textureChanged(target);
+  return true;
 }
 
 void Renderer::beginFrame(float time) {

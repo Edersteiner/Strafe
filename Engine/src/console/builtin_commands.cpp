@@ -119,6 +119,13 @@ void debugView(std::optional<renderer::DebugView> view) {
   Console::print("The debug view is {}", reflect::enumName(Renderer::debugView()).value_or("?"));
 }
 
+void hotReload(std::optional<bool> on) {
+  Engine::setHotReload(on.value_or(!Engine::hotReload()));
+  Console::print("Hot reload is {}", Engine::hotReload() ? "on" : "off");
+}
+
+void reload() { Console::print("Reloading every watched file ({})", Engine::reloadAll()); }
+
 void perf(std::optional<bool> shown) {
   Engine::showPerfOverlay(shown.value_or(!Engine::perfOverlayShown()));
   Console::print("The performance overlay is {}", Engine::perfOverlayShown() ? "on" : "off");
