@@ -1,7 +1,9 @@
 """Emits strafe::reflect::TypeInfo<T> for every [[reflect]] struct, class and enum,
 and every [[component]], since components are saved field by field.
 
-[[skip]] leaves a field or enumerator out. [[file]] or [[file("ext")]] makes a
+[[skip]] leaves a field or enumerator out. [[state]] marks a field the game
+changes while it runs: saves keep it, and tools like the editor don't offer
+it for editing. [[file]] or [[file("ext")]] makes a
 record a file type with that extension, the snake_case type name by default,
 and lists it in the target's file_types.txt for editor integration. The
 comment directly above a type, field or enumerator becomes its help.
@@ -22,7 +24,7 @@ from ..naming import snake_case
 from ..output import Output
 
 NAME = "reflect"
-ATTRIBUTES = frozenset({"reflect", "property", "skip", "file", "part_of"})
+ATTRIBUTES = frozenset({"reflect", "property", "skip", "state", "file", "part_of"})
 FUNCTION_ATTRIBUTES: frozenset[str] = frozenset()
 
 FILE_TYPES = "file_types.txt"
@@ -36,7 +38,7 @@ def generate(module: Module, output: Output, diagnostics: Diagnostics) -> None:
     for header in module.headers:
         sections: list[str] = []
         for record in header.records:
-            _check_misplaced(record.attributes, ("skip",), "a struct or class", diagnostics)
+            _check_misplaced(record.attributes, ("skip", "state"), "a struct or class", diagnostics)
             if not _is_reflected(record):
                 _check_unreflected(record, diagnostics)
                 continue
@@ -47,7 +49,7 @@ def generate(module: Module, output: Output, diagnostics: Diagnostics) -> None:
                 sections.append(_record(record, extension))
                 output.register_type(header, f"registry.add<::{record.qualified_name}>();")
         for enum in header.enums:
-            _check_misplaced(enum.attributes, ("skip", "file", "component"), "an enum", diagnostics)
+            _check_misplaced(enum.attributes, ("skip", "state", "file", "component"), "an enum", diagnostics)
             if _is_reflected(enum):
                 sections.append(_enum(enum))
                 output.register_type(header, f"registry.add<::{enum.qualified_name}>();")
@@ -89,7 +91,7 @@ def _check_misplaced(attributes: list[Attribute], names: tuple[str, ...], kind: 
 def _check_unreflected(record: Record, diagnostics: Diagnostics) -> None:
     attributes = [*_named(record.attributes, "file")]
     for field in record.fields:
-        attributes += [a for a in field.attributes if a.name in ("property", "skip", "part_of")]
+        attributes += [a for a in field.attributes if a.name in ("property", "skip", "state", "part_of")]
     for attribute in attributes:
         diagnostics.warning(
             attribute.location, f"'{attribute.name}' has no effect because '{record.name}' isn't [[reflect]]"
@@ -160,8 +162,14 @@ def _validate(record: Record, diagnostics: Diagnostics) -> bool:
         ok = _check_part_of(field, record, diagnostics) and ok
     for field in record.fields:
         if _is_skipped(field):
-            for attribute in _named(field.attributes, "part_of"):
-                diagnostics.warning(attribute.location, f"'part_of' has no effect because '{field.name}' is [[skip]]")
+            for attribute in _named(field.attributes, "part_of") + _named(field.attributes, "state"):
+                diagnostics.warning(
+                    attribute.location, f"'{attribute.name}' has no effect because '{field.name}' is [[skip]]"
+                )
+        for attribute in _named(field.attributes, "state"):
+            if attribute.arguments:
+                diagnostics.error(attribute.location, "'state' takes no arguments")
+                ok = False
     return ok
 
 
@@ -248,8 +256,12 @@ def _help_argument(text: str) -> str:
 
 
 def _field_arguments(field: Field) -> str:
-    """The help, and the handle field a part_of field names, after a field's member pointer."""
+    """The help, the handle field a part_of field names, and whether it's [[state]], after a field's
+    member pointer. Each is left out when it and those after it are empty."""
+    state = bool(_named(field.attributes, "state"))
     part_of = _part_of(field)
-    if part_of is None:
-        return _help_argument(field.help)
-    return f", {_string(field.help)}, {_string(part_of)}"
+    if state:
+        return f", {_string(field.help)}, {_string(part_of or '')}, true"
+    if part_of is not None:
+        return f", {_string(field.help)}, {_string(part_of)}"
+    return _help_argument(field.help)

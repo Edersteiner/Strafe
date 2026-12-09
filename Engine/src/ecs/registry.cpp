@@ -1,10 +1,13 @@
 #include "strafe/ecs/registry.h"
 
 #include "strafe/components/core/name.h"
+#include "strafe/core/log.h"
 #include "strafe/ecs/component_registry.h"
 
 #include <algorithm>
 #include <cassert>
+#include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <utility>
@@ -71,6 +74,46 @@ void Registry::clear() {
   }
   // Slots are reused from the back, so the lowest goes there.
   std::ranges::sort(free_slots_, std::greater{});
+}
+
+void Registry::swap(Registry &other) noexcept {
+  std::swap(slots_, other.slots_);
+  std::swap(free_slots_, other.free_slots_);
+  std::swap(alive_count_, other.alive_count_);
+  std::swap(pools_, other.pools_);
+  std::swap(pools_by_id_, other.pools_by_id_);
+}
+
+Registry::Slots Registry::slots() const {
+  Slots saved{.free = free_slots_};
+  saved.generations.reserve(slots_.size());
+  for (const Slot &slot : slots_) {
+    saved.generations.push_back(slot.generation);
+  }
+  return saved;
+}
+
+bool Registry::restoreSlots(Slots slots) {
+  assert(slots_.empty() && "Restoring slots into a registry that already has some");
+  std::vector<bool> free(slots.generations.size(), false);
+  for (const uint32_t index : slots.free) {
+    if (index >= free.size() || free[index]) {
+      log::error("Free slot {} {}", index, index >= free.size() ? "doesn't exist" : "is listed twice");
+      return false;
+    }
+    free[index] = true;
+  }
+  if (std::ranges::find(slots.generations, 0U) != slots.generations.end()) {
+    log::error("A slot has generation 0, which no entity can have");
+    return false;
+  }
+  slots_.reserve(slots.generations.size());
+  for (size_t index = 0; index < slots.generations.size(); ++index) {
+    slots_.push_back({.generation = slots.generations[index], .alive = !free[index]});
+  }
+  free_slots_ = std::move(slots.free);
+  alive_count_ = slots_.size() - free_slots_.size();
+  return true;
 }
 
 Entity Registry::find(std::string_view name) {

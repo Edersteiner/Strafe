@@ -25,6 +25,18 @@ template <> struct Argument<SystemName> {
   static std::vector<std::string> choices();
 };
 
+// The name of a save, completed from those in the app's data folder.
+struct SaveName {
+  std::string name;
+};
+
+template <> struct Argument<SaveName> {
+  static constexpr std::string_view kType = "save";
+  static constexpr size_t kWords = 1;
+  static bool read(ArgumentReader &in, SaveName &value);
+  static std::vector<std::string> choices();
+};
+
 // Lists every command, or explains one.
 [[command]] void help(const std::optional<CommandName> &command);
 
@@ -78,5 +90,11 @@ template <> struct Argument<SystemName> {
 
 // Loads a map at the start of the next frame, or shows the loaded one.
 [[command]] void map(const std::optional<std::string> &path);
+
+// Saves the world at the start of the next frame, as quick by default.
+[[command]] void save(const std::optional<SaveName> &name);
+
+// Replaces the world with a save at the start of the next frame, quick by default.
+[[command]] void load(const std::optional<SaveName> &name);
 
 } // namespace strafe::console

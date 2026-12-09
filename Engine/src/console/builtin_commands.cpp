@@ -1,5 +1,6 @@
 #include "console/builtin_commands.h"
 
+#include "strafe/app_data.h"
 #include "strafe/components/core/name.h"
 #include "strafe/console.h"
 #include "strafe/core/type_registry.h"
@@ -11,14 +12,17 @@
 #include "strafe/input.h"
 #include "strafe/resources.h"
 #include "strafe/world.h"
+#include "strafe/world/world.h"
 
 #include <algorithm>
+#include <filesystem>
 #include <format>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <variant>
 #include <vector>
 
@@ -235,5 +239,30 @@ void map(const std::optional<std::string> &path) {
     Console::print("{} '{}'", World::mapPath(), World::mapName());
   }
 }
+
+bool Argument<SaveName>::read(ArgumentReader &in, SaveName &value) {
+  std::string_view word;
+  if (!in.readWord(word)) {
+    return false;
+  }
+  value.name = word;
+  return true;
+}
+
+std::vector<std::string> Argument<SaveName>::choices() {
+  std::vector<std::string> names;
+  std::error_code error;
+  for (const auto &entry : std::filesystem::directory_iterator(AppData::folder(), error)) {
+    if (entry.path().extension() == ".save") {
+      names.push_back(entry.path().stem().string());
+    }
+  }
+  std::ranges::sort(names);
+  return names;
+}
+
+void save(const std::optional<SaveName> &name) { World::saveState(name ? name->name : world::kQuickSave); }
+
+void load(const std::optional<SaveName> &name) { World::loadState(name ? name->name : world::kQuickSave); }
 
 } // namespace strafe::console

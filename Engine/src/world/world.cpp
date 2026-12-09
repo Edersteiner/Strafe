@@ -1,19 +1,52 @@
 #include "strafe/world/world.h"
 
+#include "strafe/app_data.h"
+#include "strafe/core/json.h"
 #include "strafe/core/log.h"
 #include "strafe/core/utils.h"
 #include "strafe/renderer.h"
 #include "strafe/resources.h"
+#include "strafe/world/save_file.h"
 #include "world/map_loader.h"
 #include "world/map_reload.h"
+#include "world/save_state.h"
 
+#include <algorithm>
+#include <cctype>
 #include <cstddef>
+#include <filesystem>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
 namespace strafe::world {
+
+namespace {
+
+bool validSaveName(std::string_view name) {
+  const bool valid = !name.empty() && std::ranges::all_of(name, [](char c) {
+    return std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '-' || c == '_';
+  });
+  if (!valid) {
+    log::error("'{}' can't name a save, which takes letters, digits, - and _", name);
+  }
+  return valid;
+}
+
+std::optional<SaveFile> readSaveFile(const std::string &path) {
+  std::error_code error;
+  if (!std::filesystem::exists(path, error)) {
+    log::error("There is no save {}", path);
+    return std::nullopt;
+  }
+  const std::optional<std::string> text = json::detail::readText(path);
+  return text ? parseSave(*text, path) : std::nullopt;
+}
+
+} // namespace
 
 void World::initialize(const ecs::ComponentRegistry &components, FileWatcher &watcher) {
   components_ = &components;
@@ -21,45 +54,62 @@ void World::initialize(const ecs::ComponentRegistry &components, FileWatcher &wa
 }
 
 void World::shutdown() {
-  for (const WatchId watch : watches_) {
-    watcher_->unwatch(watch);
-  }
-  watches_.clear();
+  unwatchFiles();
   entities_.clear();
   map_ = {};
   placements_.clear();
   requested_.reset();
+  state_requests_.clear();
   dirty_ = false;
 }
 
 bool World::loadRequested() {
-  if (!requested_) {
-    if (dirty_) {
-      dirty_ = false;
-      reload();
+  bool loaded = false;
+  if (requested_) {
+    const std::string path = std::move(*requested_);
+    requested_.reset();
+    dirty_ = false;
+    std::optional<Loaded> read_map = read(path);
+    if (read_map) {
+      // Spawning into the cleared registry, rather than swapping in the one
+      // the map was read into, keeps ids from before invalid.
+      entities_.clear();
+      for (Placement &placement : read_map->placements) {
+        placement.entity = spawn(entities_, placement.values, placement.definition);
+      }
+      map_ = std::move(read_map->map);
+      placements_ = std::move(read_map->placements);
+      watchFiles(map_.path, read_map->definitions);
+      log::info("Loaded map {} with {} entities", path, entities_.size());
+      loaded = true;
+    } else {
+      log::error("{}: not loaded, keeping {}", path, map_.path.empty() ? "no map" : map_.path);
     }
-    return false;
+  } else if (dirty_) {
+    dirty_ = false;
+    reload();
   }
-  const std::string path = std::move(*requested_);
-  requested_.reset();
-  dirty_ = false;
+  // After the map, so a save holds the map just loaded.
+  for (const StateRequest &request : std::exchange(state_requests_, {})) {
+    if (request.save) {
+      writeSave(request.name);
+    } else {
+      readSave(request.name);
+    }
+  }
+  return loaded;
+}
 
-  std::optional<Loaded> loaded = read(path);
-  if (!loaded) {
-    log::error("{}: not loaded, keeping {}", path, map_.path.empty() ? "no map" : map_.path);
-    return false;
+void World::saveState(std::string name) {
+  if (validSaveName(name)) {
+    state_requests_.push_back({.save = true, .name = std::move(name)});
   }
-  // Spawning into the cleared registry, rather than swapping in the one the
-  // map was read into, keeps ids from before invalid.
-  entities_.clear();
-  for (Placement &placement : loaded->placements) {
-    placement.entity = spawn(entities_, placement.values, placement.definition);
+}
+
+void World::loadState(std::string name) {
+  if (validSaveName(name)) {
+    state_requests_.push_back({.save = false, .name = std::move(name)});
   }
-  map_ = std::move(loaded->map);
-  placements_ = std::move(loaded->placements);
-  watchFiles(map_.path, loaded->definitions);
-  log::info("Loaded map {} with {} entities", path, entities_.size());
-  return true;
 }
 
 std::optional<World::Loaded> World::read(const std::string &path) const {
@@ -87,6 +137,13 @@ void World::reload() {
     log::error("{}: not reloaded, keeping it as it was", map_.path);
     return;
   }
+  const Changes changes = update(std::move(*loaded));
+  log::info(
+      "Reloaded map {}: {} placements kept, {} added, {} removed", map_.path, changes.kept, changes.added,
+      changes.removed);
+}
+
+World::Changes World::update(Loaded loaded) {
   const auto keys = [](const std::vector<Placement> &placements) {
     std::vector<PlacementKey> found;
     found.reserve(placements.size());
@@ -95,47 +152,139 @@ void World::reload() {
     }
     return found;
   };
-  const std::vector<std::optional<size_t>> matches = matchPlacements(keys(placements_), keys(loaded->placements));
+  const std::vector<std::optional<size_t>> matches = matchPlacements(keys(placements_), keys(loaded.placements));
 
+  Changes changes;
   std::vector<bool> kept(placements_.size(), false);
-  size_t added = 0;
   for (size_t index = 0; index < matches.size(); ++index) {
-    Placement &placement = loaded->placements[index];
+    Placement &placement = loaded.placements[index];
     const std::optional<size_t> match = matches[index];
     if (!match) {
       placement.entity = spawn(entities_, placement.values, placement.definition);
-      ++added;
+      ++changes.added;
       continue;
     }
     const Placement &old = placements_[*match];
     kept[*match] = true;
+    ++changes.kept;
     if (entities_.alive(old.entity)) {
-      merge(entities_, old.entity, old.values, placement.values, placement.definition);
       placement.entity = old.entity;
+      if (merge(entities_, old.entity, old.values, placement.values, placement.definition)) {
+        ++changes.changed;
+      }
     }
   }
-  size_t removed = 0;
   for (size_t index = 0; index < placements_.size(); ++index) {
     if (!kept[index]) {
-      ++removed;
+      ++changes.removed;
       if (entities_.alive(placements_[index].entity)) {
         entities_.destroy(placements_[index].entity);
       }
     }
   }
-  map_ = std::move(loaded->map);
-  placements_ = std::move(loaded->placements);
-  watchFiles(map_.path, loaded->definitions);
-  log::info(
-      "Reloaded map {}: {} placements kept, {} added, {} removed", map_.path, placements_.size() - added, added,
-      removed);
+  map_ = std::move(loaded.map);
+  placements_ = std::move(loaded.placements);
+  watchFiles(map_.path, loaded.definitions);
+  return changes;
+}
+
+void World::writeSave(const std::string &name) {
+  if (AppData::folder().empty()) {
+    log::error("Can't save {}, since the app has no data folder", name);
+    return;
+  }
+  const std::string path = AppData::pathOf<SaveFile>(name).string();
+  std::optional<std::vector<SavedPool>> pools = savePools(*components_, entities_);
+  if (!pools) {
+    log::error("{}: not saved", path);
+    return;
+  }
+  ecs::Registry::Slots slots = entities_.slots();
+  SaveFile save{
+      .map = map_.path,
+      .generations = std::move(slots.generations),
+      .free_slots = std::move(slots.free),
+      .pools = std::move(*pools),
+  };
+  save.placements.reserve(placements_.size());
+  for (const Placement &placement : placements_) {
+    save.placements.push_back({
+        .text = placement.text,
+        .definition = placement.definition,
+        .values = valuesObject(placement.values),
+        .entity = placement.entity,
+    });
+  }
+  if (!AppData::save(name, save)) {
+    log::error("{}: not saved", path);
+    return;
+  }
+  log::info("Saved {} entities to {}", entities_.size(), path);
+}
+
+void World::readSave(const std::string &name) {
+  if (AppData::folder().empty()) {
+    log::error("Can't load {}, since the app has no data folder", name);
+    return;
+  }
+  const std::string path = AppData::pathOf<SaveFile>(name).string();
+  std::optional<SaveFile> save = readSaveFile(path);
+  if (!save) {
+    return;
+  }
+  // The map as its files are now, which the save is brought up to date with.
+  std::optional<Loaded> loaded;
+  if (!save->map.empty()) {
+    loaded = read(save->map);
+    if (!loaded) {
+      log::error("{}: not loaded, since its map {} has errors", path, save->map);
+      return;
+    }
+  }
+  // Into a registry of its own, so an error leaves the world untouched.
+  ecs::Registry restored;
+  bool ok = restoreRegistry(*components_, *save, restored, path);
+  std::vector<Placement> placements;
+  placements.reserve(save->placements.size());
+  for (SavedPlacement &saved : save->placements) {
+    std::optional<std::vector<ComponentValue>> values = valuesFromObject(*components_, saved.values, path);
+    if (!values) {
+      ok = false;
+      continue;
+    }
+    placements.push_back({
+        .text = std::move(saved.text),
+        .definition = std::move(saved.definition),
+        .values = std::move(*values),
+        .entity = saved.entity,
+    });
+  }
+  if (!ok) {
+    log::error("{}: not loaded, keeping the world as it is", path);
+    return;
+  }
+
+  entities_.swap(restored);
+  placements_ = std::move(placements);
+  dirty_ = false;
+  if (loaded) {
+    const Changes changes = update(std::move(*loaded));
+    if (changes.changed + changes.added + changes.removed > 0) {
+      log::info(
+          "{}: the map's files changed since the save, so its placements were brought up to date: {} changed, {} "
+          "added, {} removed",
+          path, changes.changed, changes.added, changes.removed);
+    }
+  } else {
+    map_ = {};
+    placements_.clear();
+    unwatchFiles();
+  }
+  log::info("Loaded {} with {} entities", path, entities_.size());
 }
 
 void World::watchFiles(const std::string &map, const std::vector<std::string> &definitions) {
-  for (const WatchId watch : watches_) {
-    watcher_->unwatch(watch);
-  }
-  watches_.clear();
+  unwatchFiles();
   std::vector<std::string> files{map};
   for (const std::string &definition : definitions) {
     if (!definition.starts_with(resources::kBuiltinPrefix)) {
@@ -145,6 +294,13 @@ void World::watchFiles(const std::string &map, const std::vector<std::string> &d
   for (const std::string &file : files) {
     watches_.push_back(watcher_->watch(utils::contentPath(file), [this] { dirty_ = true; }));
   }
+}
+
+void World::unwatchFiles() {
+  for (const WatchId watch : watches_) {
+    watcher_->unwatch(watch);
+  }
+  watches_.clear();
 }
 
 void World::drawBrushes() const {

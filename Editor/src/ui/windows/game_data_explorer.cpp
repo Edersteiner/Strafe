@@ -209,6 +209,9 @@ void GameDataExplorer::drawRecord(
         }
       }
       ImGui::TableNextColumn();
+      if (field.state) {
+        ui::textMuted("State: set by the game while it runs, and kept by saves.");
+      }
       ui::textHelp(field.help);
       ImGui::PopID();
     }

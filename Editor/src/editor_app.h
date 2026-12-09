@@ -8,6 +8,7 @@
 #include "ui/windows/build_output.h"
 #include "ui/windows/editor_log.h"
 #include "ui/windows/game_data_explorer.h"
+#include "ui/windows/save_state_editor.h"
 
 #include "strafe/app.h"
 
@@ -38,6 +39,7 @@ public:
   std::optional<Project> &project() { return project_; }
 
   GameDataExplorer &gameDataExplorer() { return game_data_explorer_; }
+  SaveStateEditor &saveStateEditor() { return save_state_editor_; }
   EditorLog &editorLog() { return editor_log_; }
   BuildOutput &buildOutput() { return build_output_; }
   GameRunner &runner() { return runner_; }
@@ -51,6 +53,7 @@ private:
 
   EditorLog editor_log_;
   GameDataExplorer game_data_explorer_;
+  SaveStateEditor save_state_editor_;
   BuildOutput build_output_;
   GameRunner runner_;
 

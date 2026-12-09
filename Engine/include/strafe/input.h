@@ -34,6 +34,9 @@ struct InputBinding {
 inline constexpr std::string_view kEngineActionPrefix = "Engine.";
 // The key below Escape, whatever it types on the layout.
 inline constexpr std::string_view kToggleConsole = "Engine.ToggleConsole";
+// Save and load the world as "quick", bound to F5 and F9.
+inline constexpr std::string_view kQuickSave = "Engine.QuickSave";
+inline constexpr std::string_view kQuickLoad = "Engine.QuickLoad";
 
 } // namespace strafe::input
 

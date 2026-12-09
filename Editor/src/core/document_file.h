@@ -13,7 +13,8 @@ namespace strafe::editor {
 // text it remembers.
 class DocumentFile {
 public:
-  // A path relative to the content root, like "assets/maps/keep.map".
+  // A path relative to the content root, like "assets/maps/keep.map", or an
+  // absolute one, like a save's in the game's data folder.
   explicit DocumentFile(std::string path);
   ~DocumentFile();
 
@@ -32,6 +33,8 @@ public:
 
 private:
   std::string path_;
+  // Where path_ is on disk.
+  std::string file_;
   WatchId watch_;
   // What the file held when the editor last read or wrote it.
   std::optional<std::string> known_;

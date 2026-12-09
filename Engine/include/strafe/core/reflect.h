@@ -48,15 +48,19 @@ template <typename Class, typename Member> struct Field {
   // From [[part_of("model")]]: the handle field whose resource this string
   // names a part of. Empty for other fields.
   std::string_view part_of;
+  // From [[state]]: the game changes it while it runs. Saves keep it, and
+  // tools don't offer it for editing.
+  bool state = false;
 
   constexpr Member &get(Class &object) const { return object.*pointer; }
   constexpr const Member &get(const Class &object) const { return object.*pointer; }
 };
 
 template <typename Class, typename Member>
-constexpr Field<Class, Member>
-field(std::string_view name, Member Class::*pointer, std::string_view help = {}, std::string_view part_of = {}) {
-  return {.name = name, .pointer = pointer, .help = help, .part_of = part_of};
+constexpr Field<Class, Member> field(
+    std::string_view name, Member Class::*pointer, std::string_view help = {}, std::string_view part_of = {},
+    bool state = false) {
+  return {.name = name, .pointer = pointer, .help = help, .part_of = part_of, .state = state};
 }
 
 template <typename Enum> struct Enumerator {

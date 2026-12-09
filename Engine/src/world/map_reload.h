@@ -28,8 +28,8 @@ ecs::Entity spawn(ecs::Registry &registry, std::span<const ComponentValue> value
 // Puts on entity what changed between the files' values before and after,
 // and leaves the rest as the game has it: changed fields are written, and
 // components the files add or remove are added or removed. A component the
-// game removed stays removed.
-void merge(
+// game removed stays removed. True when the files changed anything.
+bool merge(
     ecs::Registry &registry, ecs::Entity entity, std::span<const ComponentValue> before,
     std::span<const ComponentValue> after, std::string_view source);
 

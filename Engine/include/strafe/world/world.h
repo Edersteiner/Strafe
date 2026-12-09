@@ -5,8 +5,10 @@
 #include "strafe/ecs/registry.h"
 #include "strafe/world/map.h"
 
+#include <cstddef>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace strafe::ecs {
@@ -21,6 +23,9 @@ struct ComponentValue {
   const ecs::ComponentDesc *component = nullptr;
   json::Value value;
 };
+
+// The save that quick save and quick load use.
+inline constexpr std::string_view kQuickSave = "quick";
 
 // The entities and the map they were loaded from.
 class World {
@@ -51,6 +56,13 @@ public:
   // map, so it's false.
   bool loadRequested();
 
+  // Writes the world as name.save in the app's data folder, or replaces it
+  // from there, at the next loadRequested after any map it loads. A save
+  // with any error leaves the world as it is. Names are letters, digits, -
+  // and _.
+  void saveState(std::string name);
+  void loadState(std::string name);
+
   void drawBrushes() const;
 
 private:
@@ -72,11 +84,31 @@ private:
     std::vector<std::string> definitions;
   };
 
+  // What update did to the placements.
+  struct Changes {
+    size_t kept = 0;
+    size_t added = 0;
+    size_t removed = 0;
+    // Kept ones whose values in the files changed.
+    size_t changed = 0;
+  };
+
+  struct StateRequest {
+    bool save = false;
+    std::string name;
+  };
+
   // Every error is logged, and the current entities stay as they are.
   std::optional<Loaded> read(const std::string &path) const;
   void reload();
+  // Brings the entities up to date with loaded, the map as its files are
+  // now, keeping what the game did.
+  Changes update(Loaded loaded);
+  void writeSave(const std::string &name);
+  void readSave(const std::string &name);
   // The map's file and its definitions', each change of which reloads it.
   void watchFiles(const std::string &map, const std::vector<std::string> &definitions);
+  void unwatchFiles();
 
   const ecs::ComponentRegistry *components_ = nullptr;
   FileWatcher *watcher_ = nullptr;
@@ -85,6 +117,8 @@ private:
   std::vector<Placement> placements_;
   std::vector<WatchId> watches_;
   std::optional<std::string> requested_;
+  // In the order they were asked for.
+  std::vector<StateRequest> state_requests_;
   // A file of the map changed, so it's brought up to date at the next
   // loadRequested, however many changed.
   bool dirty_ = false;

@@ -1,7 +1,11 @@
 {
   "components": {
-    "strafe::Name": {"value": "Ogre statue"},
+    "strafe::Name": {
+      "value": "Ogre statue"
+    },
     "strafe::Transform": {},
-    "strafe::MeshRenderer": {"model": "assets/models/ogre.glb"}
+    "strafe::MeshRenderer": {
+      "model": "assets/models/ogre.glb"
+    }
   }
 }

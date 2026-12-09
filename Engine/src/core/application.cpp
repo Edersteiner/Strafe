@@ -101,6 +101,8 @@ bool Application::initialize(const AppConfig &config) {
   bindFacades();
   // Before onInit, so the game can change the engine's actions there.
   Input::bind(input::kToggleConsole, {input::Key::Grave});
+  Input::bind(input::kQuickSave, {input::Key::F5});
+  Input::bind(input::kQuickLoad, {input::Key::F9});
   app_initialized_ = true;
   if (!app_.onInit()) {
     log::error("The app failed to initialize");
@@ -154,7 +156,9 @@ bool Application::dumpReflection(const std::string &path, const AppConfig &confi
   // executable is always in the base path.
   const std::string executable_path =
       (std::filesystem::path(utils::basePath()) / std::filesystem::path(executable).filename()).string();
-  return json::saveFile(path, describeGame(config.title, executable_path, types_, components_, systems_));
+  gamedata::GameData data = describeGame(config.title, executable_path, types_, components_, systems_);
+  data.data_folder = dataFolder(config).string();
+  return json::saveFile(path, data);
 }
 
 void Application::bindFacades() {
@@ -236,6 +240,12 @@ void Application::run() {
     input_.update();
     if (input_.isEngineActionJustPressed(input::kToggleConsole)) {
       console_.setOpen(!console_.isOpen());
+    }
+    if (input_.isEngineActionJustPressed(input::kQuickSave)) {
+      world_.saveState(std::string(world::kQuickSave));
+    }
+    if (input_.isEngineActionJustPressed(input::kQuickLoad)) {
+      world_.loadState(std::string(world::kQuickSave));
     }
     renderer_.beginFrame(time());
     console_.update();

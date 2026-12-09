@@ -60,7 +60,8 @@ gamedata::Type describeType(const reflect::TypeRegistry &types, const reflect::T
         {.name = std::string(field.name),
          .type = typeName(types, field.type),
          .help = std::string(field.help),
-         .part_of = std::string(field.part_of)});
+         .part_of = std::string(field.part_of),
+         .state = field.state});
   }
   for (const reflect::EnumeratorDesc &enumerator : desc.enumerators) {
     type.enumerators.push_back(

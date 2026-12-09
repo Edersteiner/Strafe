@@ -83,27 +83,33 @@ ecs::Entity spawn(ecs::Registry &registry, std::span<const ComponentValue> value
   return entity;
 }
 
-void merge(
+bool merge(
     ecs::Registry &registry, ecs::Entity entity, std::span<const ComponentValue> before,
     std::span<const ComponentValue> after, std::string_view source) {
+  bool changed = false;
   for (const ComponentValue &value : after) {
     const ComponentValue *old = find(before, value.component);
     if (old == nullptr) {
       readInto(registry, entity, value, source);
+      changed = true;
       continue;
     }
-    if (!registry.pool(*value.component).contains(entity)) {
+    std::optional<json::Value> changes = difference(old->value, value.value);
+    if (!changes) {
       continue;
     }
-    if (std::optional<json::Value> changed = difference(old->value, value.value)) {
-      readInto(registry, entity, {.component = value.component, .value = std::move(*changed)}, source);
+    changed = true;
+    if (registry.pool(*value.component).contains(entity)) {
+      readInto(registry, entity, {.component = value.component, .value = std::move(*changes)}, source);
     }
   }
   for (const ComponentValue &value : before) {
     if (find(after, value.component) == nullptr) {
       registry.pool(*value.component).remove(entity);
+      changed = true;
     }
   }
+  return changed;
 }
 
 std::vector<std::optional<size_t>>

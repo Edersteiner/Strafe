@@ -89,9 +89,19 @@ private:
 // Owns entities and their components, and nothing else.
 class Registry {
 public:
+  // Each slot's generation, and the free slots in the order create reuses
+  // them from the back. A slot is alive when it isn't free.
+  struct Slots {
+    std::vector<uint32_t> generations;
+    std::vector<uint32_t> free;
+  };
+
   Registry() = default;
   Registry(const Registry &) = delete;
   Registry &operator=(const Registry &) = delete;
+
+  // Exchanges every entity and component. Not while a query is iterating.
+  void swap(Registry &other) noexcept;
 
   Entity create();
   // Removes every component of the entity. Does nothing for one that isn't alive.
@@ -106,6 +116,13 @@ public:
   // Destroys every entity. Ids from before stay invalid. Entities made
   // afterwards fill the slots from the first, so they're in slot order.
   void clear();
+
+  // With the pools' order, all it takes to rebuild the registry so that
+  // entities keep their ids and later ones get the same ids too.
+  Slots slots() const;
+  // Only on a registry that never had an entity. False after logging when
+  // free names a slot twice or one that doesn't exist, or a generation is 0.
+  bool restoreSlots(Slots slots);
 
   // Adds or replaces the entity's T.
   //   registry.add<Transform>(entity, {.position = {0.0f, 1.0f, 0.0f}});

@@ -4,7 +4,7 @@
 
 // The way out. It opens once no Collectible is left.
 struct [[component]] Goal {
-  [[skip]] bool open = false;
+  [[state]] bool open = false;
 };
 
 // Lights each closed Goal once no Collectible is left.

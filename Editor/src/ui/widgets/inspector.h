@@ -41,6 +41,8 @@ struct InspectOptions {
   // exposes to maps. Others set in the value show as errors that can be
   // removed, since the game ignores them. Null shows every field.
   const std::vector<std::string> *exposed_only = nullptr;
+  // Shows [[state]] fields too, which files placing entities leave to the game.
+  bool show_state = false;
 };
 
 // Edits value as the type named type_name in game_data.types, one row per

@@ -10,6 +10,7 @@
 #include "strafe/core/log.h"
 #include "strafe/engine.h"
 #include "strafe/game_data.h"
+#include "strafe/input.h"
 
 #include "ui/views/home_view.h"
 #include "ui/views/start_view.h"
@@ -40,6 +41,9 @@ ImGuiWindowClass panelClass(ImGuiID dockspace) {
 } // namespace
 
 bool EditorApp::onInit() {
+  // The editor's own world is empty, so there's nothing to save.
+  Input::removeAction(input::kQuickSave);
+  Input::removeAction(input::kQuickLoad);
   recent_projects_ = AppData::load<RecentProjects>(RecentProjects::kName).value_or(RecentProjects{});
   openView(std::make_unique<StartView>(*this));
   return true;
@@ -63,6 +67,7 @@ void EditorApp::onShutdown() {
   // While the engine runs, since views watch files and free what they made
   // through it.
   views_.clear();
+  save_state_editor_.shutdown();
 }
 
 void EditorApp::onRender() {
@@ -148,6 +153,7 @@ void EditorApp::onRender() {
 
   // Extra tools
   game_data_explorer_.draw(project_);
+  save_state_editor_.draw(project_);
   editor_log_.draw();
   build_output_.draw(runner_);
 }

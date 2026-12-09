@@ -11,9 +11,9 @@ struct [[component]] Player {
   float stick_turn_speed = strafe::radians(150.0f);
   float mouse_sensitivity = 0.0025f;
 
-  [[skip]] float yaw = 0.0f;
-  [[skip]] float pitch = 0.0f;
-  [[skip]] uint32_t collected = 0;
+  [[state]] float yaw = 0.0f;
+  [[state]] float pitch = 0.0f;
+  [[state]] uint32_t collected = 0;
 };
 
 void aimFromTransform(Player &player, const strafe::Transform &transform);

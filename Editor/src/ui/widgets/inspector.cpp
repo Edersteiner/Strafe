@@ -63,6 +63,8 @@ struct Context {
   const gamedata::GameData &game_data;
   // The records being shown, outermost first.
   std::vector<Scope> *scopes = nullptr;
+  // See InspectOptions.
+  bool show_state = false;
 };
 
 // Keeps a record on the context's scopes while its rows are drawn.
@@ -626,7 +628,8 @@ bool listed(const std::vector<std::string> *names, std::string_view name) {
 // One row per field. With a base, a field value leaves out shows the base's,
 // and a record field holds only the fields set inside it, like value does.
 // Exposure and exposed_only are InspectOptions', for the top level only. The
-// field called hidden gets no row, for a key its row's label already shows.
+// field called hidden gets no row, for a key its row's label already shows,
+// and neither do [[state]] fields unless the context shows them.
 // NOLINTNEXTLINE(misc-no-recursion): see valueRows.
 InspectResult recordRows(
     const Context &context, const gamedata::Type &type, Value &value, const Value *base,
@@ -638,7 +641,7 @@ InspectResult recordRows(
   ImGui::Indent(toggle_room);
   InspectResult result;
   for (const gamedata::Field &field : type.fields) {
-    if (!listed(exposed_only, field.name) || field.name == hidden) {
+    if (!listed(exposed_only, field.name) || field.name == hidden || (field.state && !context.show_state)) {
       continue;
     }
     ImGui::PushID(field.name.c_str());
@@ -709,20 +712,27 @@ InspectResult recordRows(
   }
 
   // Members the type doesn't have, such as a field since renamed, which the
-  // game fails to read. Or ones left out of exposed_only, which it ignores. Either
-  // way they can only be removed.
+  // game fails to read. Or ones left out of exposed_only, which it ignores,
+  // or [[state]] ones written by hand. Either way they can only be removed.
   if (const auto *members = std::get_if<Value::Object>(&value.data)) {
     std::optional<std::string> removed;
     for (const Value::Member &member : *members) {
-      const bool known = std::ranges::find(type.fields, member.key, &gamedata::Field::name) != type.fields.end();
-      if (known && listed(exposed_only, member.key)) {
+      const auto field = std::ranges::find(type.fields, member.key, &gamedata::Field::name);
+      const bool known = field != type.fields.end();
+      const bool state = known && field->state && !context.show_state;
+      if (known && !state && listed(exposed_only, member.key)) {
         continue;
       }
       ImGui::PushID(member.key.c_str());
       bool remove = false;
-      const std::string help = known ? "Not exposed, so the game ignores it" : "Not a field of " + type.name;
+      std::string help = "Not a field of " + type.name;
+      if (state) {
+        help = "Set by the game while it runs. The game starts with this value";
+      } else if (known) {
+        help = "Not exposed, so the game ignores it";
+      }
       const Label label{
-          .text = member.key, .help = help, .unknown = true, .button = ui::icon::kTrash, .button_tooltip = "Remove"};
+          .text = member.key, .help = help, .unknown = !state, .button = ui::icon::kTrash, .button_tooltip = "Remove"};
       beginRow(label, false, &remove);
       rawJson(member.value);
       if (remove) {
@@ -1016,7 +1026,7 @@ InspectResult inspect(
     const char *id, const gamedata::GameData &game_data, std::string_view type_name, Value &value,
     const InspectOptions &options) {
   std::vector<Scope> scopes;
-  const Context context{.game_data = game_data, .scopes = &scopes};
+  const Context context{.game_data = game_data, .scopes = &scopes, .show_state = options.show_state};
   const gamedata::Type *type = findType(context, type_name);
   const bool record = type != nullptr && type->kind == TypeKind::Record;
   const auto *members = std::get_if<Value::Object>(&value.data);

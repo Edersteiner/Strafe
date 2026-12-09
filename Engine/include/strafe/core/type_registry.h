@@ -180,6 +180,8 @@ struct FieldDesc {
   std::string_view help;
   // The handle field whose resource this names a part of, see reflect::Field.
   std::string_view part_of;
+  // Changed by the game while it runs, see reflect::Field.
+  bool state = false;
   // The field inside an object of the owning type.
   void *(*address)(void *object) = nullptr;
 };
@@ -272,6 +274,7 @@ template <typename T, size_t Index> FieldDesc TypeRegistry::fieldDesc() {
       .type = typeId<typename FieldType::MemberType>(),
       .help = std::get<Index>(TypeInfo<T>::fields).help,
       .part_of = std::get<Index>(TypeInfo<T>::fields).part_of,
+      .state = std::get<Index>(TypeInfo<T>::fields).state,
       .address = [](void *object) -> void * {
         return &(static_cast<T *>(object)->*std::get<Index>(TypeInfo<T>::fields).pointer);
       }};

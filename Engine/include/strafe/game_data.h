@@ -24,6 +24,9 @@ struct [[reflect]] Field {
   // The handle field whose resource this names a part of, like "model" for a
   // mesh's name. Looked for in the field's record, then in the records it's in.
   std::string part_of;
+  // Changed by the game while it runs, so saves keep it and the editor
+  // doesn't offer it.
+  bool state = false;
 };
 
 // A named value of an enum type.
@@ -88,13 +91,15 @@ struct [[reflect]] System {
 };
 
 // Bumped whenever a reader of an older file would misread a newer one.
-inline constexpr int64_t kFormatVersion = 2;
+inline constexpr int64_t kFormatVersion = 3;
 
 struct [[reflect, file("gamedata")]] GameData {
   int64_t format_version = kFormatVersion;
   std::string title;
   // The game's own executable, which wrote this file, so tools can run it.
   std::string executable;
+  // AppData's folder, where the game keeps its saves and settings.
+  std::string data_folder;
   std::vector<Type> types;
   std::vector<Component> components;
   std::vector<BuiltinEntity> builtin_entities;

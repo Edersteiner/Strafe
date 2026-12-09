@@ -120,6 +120,9 @@ void showMenubar(EditorApp &app) {
       if (ImGui::MenuItem("Gamedata Explorer", nullptr, app.gameDataExplorer().open)) {
         app.gameDataExplorer().open = !app.gameDataExplorer().open;
       }
+      if (ImGui::MenuItem("Save State Editor", nullptr, app.saveStateEditor().open)) {
+        app.saveStateEditor().open = !app.saveStateEditor().open;
+      }
       if (ImGui::MenuItem("Editor Log", nullptr, app.editorLog().open)) {
         app.editorLog().open = !app.editorLog().open;
       }
