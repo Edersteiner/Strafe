@@ -1,15 +1,24 @@
 #include "strafe/components/rendering/mesh_renderer.h"
 
 #include "strafe/core/log.h"
+#include "strafe/gfx/shader_reflection.h"
 #include "strafe/renderer.h"
 
 #include <algorithm>
+#include <array>
+#include <concepts>
 #include <cstddef>
+#include <cstdint>
 #include <format>
+#include <functional>
 #include <optional>
+#include <ranges>
 #include <set>
 #include <string>
 #include <string_view>
+#include <type_traits>
+#include <utility>
+#include <variant>
 
 namespace strafe {
 
@@ -26,6 +35,53 @@ renderer::MaterialId baseMaterial(const MeshRenderer &mesh_renderer, const resou
     }
   }
   return mesh.material;
+}
+
+// Each alternative of MaterialParam as its shader declares it, in the
+// variant's order.
+constexpr std::array kParamTypes{
+    gfx::MaterialFieldType::Float,   gfx::MaterialFieldType::Float2,  gfx::MaterialFieldType::Float3,
+    gfx::MaterialFieldType::Float4,  gfx::MaterialFieldType::Int,     gfx::MaterialFieldType::UInt,
+    gfx::MaterialFieldType::Texture, gfx::MaterialFieldType::Sampler,
+};
+static_assert(kParamTypes.size() == std::variant_size_v<renderer::MaterialParam>);
+
+template <size_t Index> bool readAlternative(json::Reader in, renderer::MaterialParam &param) {
+  using Alternative = std::variant_alternative_t<Index, renderer::MaterialParam>;
+  if constexpr (std::same_as<Alternative, renderer::TextureId>) {
+    in.error("a texture parameter can't be read, since it names no file");
+    return false;
+  } else {
+    Alternative value{};
+    if (!json::read(in, value)) {
+      return false;
+    }
+    param = value;
+    return true;
+  }
+}
+
+template <size_t... Indices>
+bool readParam(
+    std::string_view type, json::Reader in, renderer::MaterialParam &param, std::index_sequence<Indices...>) {
+  bool found = false;
+  bool ok = false;
+  ((!found && gfx::toString(kParamTypes[Indices]) == type ? (found = true, ok = readAlternative<Indices>(in, param))
+                                                          : false),
+   ...);
+  if (!found) {
+    static constexpr std::array kNames{gfx::toString(kParamTypes[Indices])...};
+    in.unknownName("a material parameter type", type, kNames);
+  }
+  return ok;
+}
+
+// Logs a texture set by setParam, once for each parameter name.
+void warnTextureNotKept(std::string_view name) {
+  static std::set<std::string, std::less<>> warned;
+  if (warned.insert(std::string(name)).second) {
+    log::warn("setParam(\"{}\") with a texture isn't kept by saves, since a texture may have no file", name);
+  }
 }
 
 // Logs settings for meshes the model doesn't have, once for each.
@@ -68,21 +124,62 @@ bool MeshRenderer::setParam(size_t mesh, std::string_view name, const renderer::
     log::error("setParam(\"{}\") on mesh {} of a MeshRenderer without a loaded material", name, mesh);
     return false;
   }
+  // Overrides from a save may not be on the instances yet.
+  updateInstances();
   if (instances.size() < loaded->meshes.size()) {
     instances.resize(loaded->meshes.size());
   }
   MaterialInstance &instance = instances[mesh];
-  // A new material starts a new instance, dropping what was set on the old one.
   const bool created = instance.parent() != shared;
   if (created) {
     instance = MaterialInstance(shared);
   }
-  const bool set = instance.valid() && Renderer::setParam(instance.id(), name, value);
-  // An instance that differs from its material in nothing only costs a block.
-  if (!set && created) {
-    instance.reset();
+  if (!instance.valid() || !Renderer::setParam(instance.id(), name, value)) {
+    // An instance that differs from its material in nothing only costs a block.
+    if (created) {
+      instance.reset();
+    }
+    return false;
   }
-  return set;
+  if (std::holds_alternative<renderer::TextureId>(value)) {
+    warnTextureNotKept(name);
+    return true;
+  }
+  const auto found = std::ranges::find_if(
+      overrides, [&](const MaterialOverride &existing) { return existing.mesh == mesh && existing.name == name; });
+  if (found != overrides.end()) {
+    found->value = value;
+  } else {
+    overrides.push_back({.mesh = static_cast<uint32_t>(mesh), .name = std::string(name), .value = value});
+  }
+  return true;
+}
+
+void MeshRenderer::updateInstances() {
+  if (overrides.empty()) {
+    return;
+  }
+  const resources::Model *loaded = Resources::get(model);
+  if (loaded == nullptr) {
+    return;
+  }
+  if (instances.size() < loaded->meshes.size()) {
+    instances.resize(loaded->meshes.size());
+  }
+  for (size_t mesh = 0; mesh < loaded->meshes.size(); ++mesh) {
+    const renderer::MaterialId shared = baseMaterial(*this, *loaded, mesh);
+    MaterialInstance &instance = instances[mesh];
+    const auto overridden = [&](const MaterialOverride &change) { return change.mesh == mesh; };
+    if (!shared.valid() || instance.parent() == shared || std::ranges::none_of(overrides, overridden)) {
+      continue;
+    }
+    instance = MaterialInstance(shared);
+    for (const MaterialOverride &change : overrides | std::views::filter(overridden)) {
+      if (instance.valid()) {
+        Renderer::setParam(instance.id(), change.name, change.value);
+      }
+    }
+  }
 }
 
 const MeshSettings *MeshRenderer::settings(std::string_view name) const {
@@ -140,12 +237,13 @@ std::optional<renderer::MeshBounds> boundsOf(const MeshRenderer &mesh_renderer) 
   return result;
 }
 
-void drawMeshes(const Transform &transform, const MeshRenderer &mesh_renderer) {
+void drawMeshes(const Transform &transform, MeshRenderer &mesh_renderer) {
   // A null model, or one whose loading failed, draws nothing.
   const resources::Model *model = Resources::get(mesh_renderer.model);
   if (model == nullptr) {
     return;
   }
+  mesh_renderer.updateInstances();
   if (!mesh_renderer.meshes.empty()) {
     warnUnknownMeshes(mesh_renderer, *model);
   }
@@ -162,3 +260,34 @@ void drawMeshes(const Transform &transform, const MeshRenderer &mesh_renderer) {
 }
 
 } // namespace strafe
+
+void strafe::json::Serializer<strafe::renderer::MaterialParam>::write(
+    Writer out, const renderer::MaterialParam &param) {
+  if (std::holds_alternative<renderer::TextureId>(param)) {
+    out.error("a texture parameter can't be written, since it may name no file");
+    out.null();
+    return;
+  }
+  const Writer members = out.object();
+  const Writer member = members.member(gfx::toString(kParamTypes[param.index()]));
+  std::visit(
+      [&](const auto &value) {
+        if constexpr (!std::same_as<std::remove_cvref_t<decltype(value)>, renderer::TextureId>) {
+          json::write(member, value);
+        }
+      },
+      param);
+}
+
+bool strafe::json::Serializer<strafe::renderer::MaterialParam>::read(Reader in, renderer::MaterialParam &param) {
+  size_t count = 0;
+  const bool ok = in.forEachMember("a material parameter", [&](std::string_view type, Reader value) {
+    ++count;
+    return readParam(type, value, param, std::make_index_sequence<kParamTypes.size()>());
+  });
+  if (ok && count != 1) {
+    in.error(R"(a material parameter is one type and its value, like {"float": 1})");
+    return false;
+  }
+  return ok;
+}

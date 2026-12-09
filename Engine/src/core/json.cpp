@@ -6,6 +6,7 @@
 #include <yyjson.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
@@ -206,7 +207,8 @@ bool InputDocument::parse(std::string_view text) {
   context_->buffer.assign(text);
   context_->buffer.append(YYJSON_PADDING_SIZE, '\0');
   // Asset files are edited as JSONC, so the formatter's trailing commas and comments are accepted.
-  constexpr yyjson_read_flag kFlags = YYJSON_READ_INSITU | YYJSON_READ_ALLOW_TRAILING_COMMAS | YYJSON_READ_ALLOW_COMMENTS;
+  constexpr yyjson_read_flag kFlags =
+      YYJSON_READ_INSITU | YYJSON_READ_ALLOW_TRAILING_COMMAS | YYJSON_READ_ALLOW_COMMENTS;
   yyjson_read_err error{};
   context_->document = yyjson_read_opts(context_->buffer.data(), text.size(), kFlags, nullptr, &error);
   if (context_->document == nullptr) {
@@ -450,13 +452,32 @@ void Writer::integer(int64_t value) const { place(yyjson_mut_sint(context_->docu
 
 void Writer::unsignedInteger(uint64_t value) const { place(yyjson_mut_uint(context_->document, value)); }
 
+namespace {
+
+// Whether value's shortest text gives value back when read as a double and
+// narrowed, the way read reads every float.
+bool readsBack(float value) {
+  yyjson_mut_val written{};
+  yyjson_mut_set_float(&written, value);
+  std::array<char, 40> text{};
+  *yyjson_mut_write_number(&written, text.data()) = '\0';
+  yyjson_val read{};
+  return yyjson_read_number(text.data(), &read, YYJSON_READ_NOFLAG, nullptr, nullptr) != nullptr &&
+      static_cast<float>(yyjson_get_num(&read)) == value;
+}
+
+} // namespace
+
 void Writer::number(float value) const {
   if (!std::isfinite(value)) {
     error(std::format("{} can't be written as JSON", value));
     null();
     return;
   }
-  place(yyjson_mut_float(context_->document, value));
+  // The exact double is longer, but always reads back.
+  place(
+      readsBack(value) ? yyjson_mut_float(context_->document, value)
+                       : yyjson_mut_real(context_->document, static_cast<double>(value)));
 }
 
 void Writer::number(double value) const {
