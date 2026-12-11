@@ -6,6 +6,7 @@
 #include "core/main_thread.h"
 #include "ui/views/entity_view.h"
 #include "ui/views/map_view.h"
+#include "ui/views/material_view.h"
 
 #include "strafe/core/utils.h"
 #include "strafe/ui/icons.h"
@@ -196,6 +197,10 @@ void HomeView::drawBrowser(const Project &project) {
         std::string path = entry.path.lexically_relative(project.root).generic_string();
         postToMainThread(
             [&app = app_, path = std::move(path)] { app.openView(std::make_unique<EntityView>(app, path)); });
+      } else if (tile.double_clicked && entry.path.extension() == ".material") {
+        std::string path = entry.path.lexically_relative(project.root).generic_string();
+        postToMainThread(
+            [&app = app_, path = std::move(path)] { app.openView(std::make_unique<MaterialView>(app, path)); });
       } else if (tile.double_clicked && entry.path.extension() == ".map") {
         std::string path = entry.path.lexically_relative(project.root).generic_string();
         postToMainThread([&app = app_, path = std::move(path)] { app.openView(std::make_unique<MapView>(app, path)); });

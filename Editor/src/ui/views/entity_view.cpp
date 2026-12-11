@@ -56,73 +56,18 @@ std::string_view originNote(const gamedata::Component *component) {
 
 } // namespace
 
-EntityView::EntityView(EditorApp &app, std::string path)
-    : app_(app), path_(std::move(path)), key_(keyOf(path_)), file_(path_), view_id_{ImHashStr(key_.c_str())} {
+EntityView::EntityView(EditorApp &app, const std::string &path)
+    : DocumentView(app, path, keyOf(path)), view_id_{ImHashStr(key().c_str())} {
   load();
 }
 
-std::string EntityView::title() const { return std::filesystem::path(path_).filename().string(); }
-
-void EntityView::load() {
-  definition_ = std::nullopt;
-  disk_version_ = std::nullopt;
-  if (const std::optional<std::string> text = file_.read()) {
-    definition_ = json::fromString<json::Value>(*text, path_);
-  }
-  history_.reset(definition_.value_or(json::Value{}));
-  buildPreview(true);
-}
-
-void EntityView::checkDisk() {
-  const std::optional<std::string> text = file_.takeChange();
-  if (!text) {
-    return;
-  }
-  // A version that can't be read is logged, and the next change tries again.
-  std::optional<json::Value> changed = json::fromString<json::Value>(*text, path_);
-  if (!changed) {
-    return;
-  }
-  if (definition_ && history_.unsaved()) {
-    disk_version_ = std::move(changed);
-    return;
-  }
-  showDiskVersion(std::move(*changed));
-}
-
-void EntityView::showDiskVersion(json::Value definition) {
-  if (definition_) {
-    definition_ = std::move(definition);
-    history_.loaded(*definition_);
-  } else {
-    definition_ = std::move(definition);
-    history_.reset(*definition_);
-  }
-  disk_version_ = std::nullopt;
-  buildPreview();
-  log::info("{} changed on disk, so it was read again", path_);
-}
-
-bool EntityView::save() {
-  if (!definition_) {
-    return false;
-  }
-  const std::optional<std::string> text = json::toString(*definition_);
-  if (!text || !file_.write(*text)) {
-    log::error("{}: couldn't save the entity definition", path_);
-    return false;
-  }
-  history_.saved();
-  disk_version_ = std::nullopt;
-  log::info("Saved {}", path_);
-  return true;
-}
+void EntityView::documentChanged(bool reread) { buildPreview(reread); }
 
 void EntityView::buildPreview(bool frame) {
   preview_.clear();
   preview_entity_ = {};
   preview_bounds_ = std::nullopt;
-  const json::Value::Object *components = definition_ ? componentsOf(std::as_const(*definition_)) : nullptr;
+  const json::Value::Object *components = document_ ? componentsOf(std::as_const(*document_)) : nullptr;
   if (components == nullptr) {
     return;
   }
@@ -143,47 +88,6 @@ void EntityView::buildPreview(bool frame) {
     // Rotation is left out, which a sphere around the box doesn't need.
     const Vec3 center = transform.position + (preview_bounds_->center() * transform.scale);
     camera_.frame(center, length(preview_bounds_->size() * transform.scale) * 0.5f);
-  }
-}
-
-void EntityView::edited(const InspectResult &result) {
-  if (!definition_) {
-    return;
-  }
-  history_.edited(*definition_, result.changed, result.finished);
-  if (result.changed) {
-    buildPreview();
-  }
-}
-
-void EntityView::undo() {
-  if (definition_ && history_.undo(*definition_)) {
-    buildPreview();
-  }
-}
-
-void EntityView::redo() {
-  if (definition_ && history_.redo(*definition_)) {
-    buildPreview();
-  }
-}
-
-void EntityView::apply(DocumentAction action) {
-  switch (action) {
-  case DocumentAction::Undo:
-    undo();
-    break;
-  case DocumentAction::Redo:
-    redo();
-    break;
-  case DocumentAction::Save:
-    save();
-    break;
-  case DocumentAction::Reload:
-    load();
-    break;
-  case DocumentAction::None:
-    break;
   }
 }
 
@@ -218,7 +122,7 @@ void EntityView::drawViewport(const ImGuiWindowClass &window_class) {
     drawGizmos();
     if (!preview_bounds_) {
       ImGui::SetCursorScreenPos({origin.x + 12.0f, origin.y + 10.0f});
-      ui::textMuted(definition_ ? "Nothing in this definition that the engine draws" : "This file can't be read");
+      ui::textMuted(document_ ? "Nothing in this definition that the engine draws" : "This file can't be read");
     }
   }
   ImGui::End();
@@ -242,29 +146,6 @@ void EntityView::drawGizmos() const {
   Gizmos::axes(*transform, kAxesLength, {.on_top = true});
 }
 
-void EntityView::drawToolbar() {
-  const float top = ImGui::GetCursorPosY();
-  ui::heading(title(), path_);
-  const float below = ImGui::GetCursorPosY();
-  // The buttons go at the end of the title's line.
-  ImGui::SetCursorPosY(top);
-  apply(
-      documentButtons({.can_undo = history_.canUndo(), .can_redo = history_.canRedo(), .unsaved = history_.unsaved()}));
-  ImGui::SetCursorPosY(below);
-  if (disk_version_) {
-    switch (diskChangeNotice()) {
-    case DiskChoice::Reload:
-      showDiskVersion(std::move(*disk_version_));
-      break;
-    case DiskChoice::KeepMine:
-      disk_version_ = std::nullopt;
-      break;
-    case DiskChoice::None:
-      break;
-    }
-  }
-}
-
 void EntityView::drawComponents(const ImGuiWindowClass &window_class) {
   if (!beginPanel("Components", window_class)) {
     ImGui::End();
@@ -274,13 +155,13 @@ void EntityView::drawComponents(const ImGuiWindowClass &window_class) {
   ImGui::Spacing();
 
   const std::optional<Project> &project = app_.project();
-  if (!definition_ || !project) {
-    ui::textMuted(definition_ ? "No project open" : "This file can't be read, see the editor log");
+  if (!document_ || !project) {
+    ui::textMuted(document_ ? "No project open" : "This file can't be read, see the editor log");
     ImGui::End();
     return;
   }
 
-  json::Value &definition = *definition_;
+  json::Value &definition = *document_;
   json::Value::Object &components = componentsOf(definition);
   std::optional<std::string> removed;
   // Written after the loop, since adding "exposed" could move components.

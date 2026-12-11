@@ -1,7 +1,7 @@
 import strafe;
 
 struct LitParams {
-    float4 tint = float4(1.0);
+    [Color] float4 tint = float4(1.0);
     Texture albedo;
     Sampler sampler;
 };

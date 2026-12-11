@@ -157,6 +157,10 @@ std::optional<renderer::MaterialId> ResourceManager::create(const std::string &p
   return resources::loadMaterial(*this, *renderer_, path);
 }
 
+std::optional<renderer::MaterialId> ResourceManager::createMaterial(std::string_view text, const std::string &path) {
+  return resources::createMaterial(*this, *renderer_, text, path);
+}
+
 bool ResourceManager::replace(renderer::TextureId target, renderer::TextureId source, Traits<Texture> /*kind*/) {
   return renderer_->replaceTexture(target, source);
 }

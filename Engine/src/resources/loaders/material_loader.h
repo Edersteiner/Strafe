@@ -7,6 +7,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace strafe::renderer {
 class Renderer;
@@ -32,5 +33,10 @@ std::optional<renderer::MaterialId> createLitMaterial(renderer::Renderer &render
 // type the shader gives it, and its textures and parent are loaded through resources.
 std::optional<renderer::MaterialId>
 loadMaterial(ResourceManager &resources, renderer::Renderer &renderer, const std::string &path);
+
+// A material from the text of a .material file, as loadMaterial reads it. path
+// names the text in messages.
+std::optional<renderer::MaterialId> createMaterial(
+    ResourceManager &resources, renderer::Renderer &renderer, std::string_view text, const std::string &path);
 
 } // namespace strafe::resources

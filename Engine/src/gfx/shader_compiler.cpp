@@ -260,6 +260,18 @@ std::vector<std::byte> defaultValue(slang::VariableLayoutReflection *field, Mate
   return {bytes, bytes + blob->getBufferSize()};
 }
 
+bool hasAttribute(slang::VariableReflection *variable, std::string_view name) {
+  if (variable == nullptr) {
+    return false;
+  }
+  for (unsigned i = 0; i < variable->getUserAttributeCount(); ++i) {
+    if (const char *attribute = variable->getUserAttributeByIndex(i)->getName(); attribute != nullptr && attribute == name) {
+      return true;
+    }
+  }
+  return false;
+}
+
 // Fills reflection.material from the struct named by [Material("...")].
 bool reflectMaterial(slang::ProgramLayout *layout, ShaderReflection &reflection) {
   const std::string &type_name = reflection.material_type;
@@ -294,7 +306,8 @@ bool reflectMaterial(slang::ProgramLayout *layout, ShaderReflection &reflection)
         {.name = field->getName(),
          .type = *field_type,
          .offset = static_cast<uint32_t>(field->getOffset()),
-         .default_value = defaultValue(field, *field_type)});
+         .default_value = defaultValue(field, *field_type),
+         .color = hasAttribute(field->getVariable(), "Color")});
   }
   material.size = static_cast<uint32_t>(type_layout->getSize());
   return true;

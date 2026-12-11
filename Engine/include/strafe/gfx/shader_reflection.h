@@ -53,6 +53,10 @@ struct MaterialField {
   // The field's initializer in the Slang struct, packed like the GPU reads
   // it. Empty without one, which means zero.
   std::vector<std::byte> default_value;
+  // Marked [Color] in the shader, so tools edit it with a color picker.
+  bool color = false;
+
+  bool operator==(const MaterialField &) const = default;
 };
 
 // The struct named by [Material("...")], as the GPU reads it.
@@ -68,6 +72,8 @@ struct MaterialLayout {
     }
     return nullptr;
   }
+
+  bool operator==(const MaterialLayout &) const = default;
 };
 
 // Everything the engine needs to know about a compiled shader.

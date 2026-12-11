@@ -49,6 +49,8 @@ public:
   std::optional<CompiledShader> compile(std::string_view module_name);
   // Before the others, so its shaders replace theirs by name.
   void addSearchPath(std::string search_path);
+  // The folders shaders are found in, searched first to last.
+  const std::vector<std::string> &searchPaths() const { return search_paths_; }
   // Forgets every module compiled so far, so the next compiles read their
   // files again.
   bool resetSession();

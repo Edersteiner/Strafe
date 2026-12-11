@@ -2,7 +2,7 @@ import strafe;
 
 // Texture times tint, ignoring the light.
 struct UnlitParams {
-    float4 tint = float4(1.0);
+    [Color] float4 tint = float4(1.0);
     Texture albedo;
     Sampler sampler;
 };

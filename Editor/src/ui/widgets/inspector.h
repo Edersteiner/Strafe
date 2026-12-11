@@ -43,6 +43,8 @@ struct InspectOptions {
   const std::vector<std::string> *exposed_only = nullptr;
   // Shows [[state]] fields too, which files placing entities leave to the game.
   bool show_state = false;
+  // Only for a record: its Vec3 and Vec4 fields edited with a color picker.
+  const std::vector<std::string> *color_fields = nullptr;
 };
 
 // Edits value as the type named type_name in game_data.types, one row per

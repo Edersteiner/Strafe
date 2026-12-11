@@ -93,8 +93,13 @@ loadMaterial(ResourceManager &resources, renderer::Renderer &renderer, const std
   if (!text) {
     return std::nullopt;
   }
+  return createMaterial(resources, renderer, *text, path);
+}
+
+std::optional<renderer::MaterialId> createMaterial(
+    ResourceManager &resources, renderer::Renderer &renderer, std::string_view text, const std::string &path) {
   json::detail::InputDocument document(path);
-  if (!document.parse(*text)) {
+  if (!document.parse(text)) {
     return std::nullopt;
   }
   const json::Reader root = document.root();

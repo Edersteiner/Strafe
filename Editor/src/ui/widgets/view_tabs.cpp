@@ -17,9 +17,7 @@ constexpr float kOverlineSize = 2.0f;
 constexpr int kStyleColors = 6;
 constexpr int kStyleVars = 3;
 
-} // namespace
-
-bool beginViewTabs(const char *id) {
+void pushStripStyle() {
   // Tab bars keep the frame padding they begin with.
   ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, kTabPadding);
   ImGui::PushStyleVar(ImGuiStyleVar_TabBarBorderSize, 0.0f);
@@ -30,6 +28,17 @@ bool beginViewTabs(const char *id) {
   ImGui::PushStyleColor(ImGuiCol_TabSelected, ui::color(ui::Color::Surface));
   ImGui::PushStyleColor(ImGuiCol_TabDimmedSelected, ui::color(ui::Color::Surface));
   ImGui::PushStyleColor(ImGuiCol_TabSelectedOverline, ui::color(ui::Color::Accent));
+}
+
+void popStripStyle() {
+  ImGui::PopStyleColor(kStyleColors);
+  ImGui::PopStyleVar(kStyleVars);
+}
+
+} // namespace
+
+bool beginViewTabs(const char *id) {
+  pushStripStyle();
 
   const ImVec2 min = ImGui::GetCursorScreenPos();
   const ImVec2 max(min.x + ImGui::GetContentRegionAvail().x, min.y + kStripPadding.y + ImGui::GetFrameHeight());
@@ -43,8 +52,7 @@ bool beginViewTabs(const char *id) {
   constexpr ImGuiTabBarFlags kFlags =
       ImGuiTabBarFlags_Reorderable | ImGuiTabBarFlags_AutoSelectNewTabs | ImGuiTabBarFlags_DrawSelectedOverline;
   if (!ImGui::BeginTabBar(id, kFlags)) {
-    ImGui::PopStyleColor(kStyleColors);
-    ImGui::PopStyleVar(kStyleVars);
+    popStripStyle();
     return false;
   }
   return true;
@@ -52,8 +60,7 @@ bool beginViewTabs(const char *id) {
 
 void endViewTabs() {
   ImGui::EndTabBar();
-  ImGui::PopStyleColor(kStyleColors);
-  ImGui::PopStyleVar(kStyleVars);
+  popStripStyle();
 }
 
 bool beginViewTab(const char *label, bool *open, ImGuiTabItemFlags flags) {
@@ -68,10 +75,16 @@ bool beginViewTab(const char *label, bool *open, ImGuiTabItemFlags flags) {
     // Under the strip and flush with its left edge. The tab bar starts its
     // contents under the first tab instead.
     ImGui::SetCursorScreenPos({tab_bar.BarRect.Min.x - kStripPadding.x, tab_bar.BarRect.Max.y});
+    // The view draws with the theme's style. Its dock nodes size their tab
+    // bars from the frame padding, which has to match the panels' own.
+    popStripStyle();
   }
   return selected;
 }
 
-void endViewTab() { ImGui::EndTabItem(); }
+void endViewTab() {
+  pushStripStyle();
+  ImGui::EndTabItem();
+}
 
 } // namespace strafe::editor

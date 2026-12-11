@@ -1,7 +1,7 @@
 import strafe;
 
 struct BrushParams {
-    float4 tint = float4(1.0);
+    [Color] float4 tint = float4(1.0);
     Texture albedo;
     Sampler sampler;
     // Metres of world covered by one repeat of the texture, across and down.

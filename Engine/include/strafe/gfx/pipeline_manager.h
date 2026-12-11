@@ -73,6 +73,8 @@ public:
   std::optional<ShaderId> load(std::string_view name);
   // Searched first from now on. Shaders already loaded keep their files.
   void addShaderDirectory(std::string directory) { compiler_.addSearchPath(std::move(directory)); }
+  // Searched first to last.
+  const std::vector<std::string> &shaderDirectories() const { return compiler_.searchPaths(); }
 
   // Compiles every shader whose files changed again, once each, and swaps
   // in its new pipeline under the same id. One that fails logs why and keeps

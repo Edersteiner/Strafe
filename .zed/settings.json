@@ -4,7 +4,7 @@
 	// the xmake extension and its language server, not plain Lua.
 	"file_types": {
     // Engine file types, kept up to date by the codegen.
-    "JSON": ["**/*.gamedata", "**/*.projects", "**/*.save"],
+    "JSON": ["**/*.gamedata", "**/*.project", "**/*.projects", "**/*.save"],
 		"xmake": ["**/*.lua"],
 		// Engine formats
 		"JSONC": ["**/*.map", "**/*.entity", "**/*.material"],

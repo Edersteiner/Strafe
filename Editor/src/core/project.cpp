@@ -1,5 +1,6 @@
 #include "core/project.h"
 
+#include "strafe/core/json.h"
 #include "strafe/game_data.h"
 
 #include <algorithm>
@@ -19,6 +20,34 @@ const gamedata::Type *Project::findType(std::string_view type_name) const {
 const gamedata::Component *Project::findComponent(std::string_view component_name) const {
   const auto found = std::ranges::find(game_data.components, component_name, &gamedata::Component::name);
   return found == game_data.components.end() ? nullptr : &*found;
+}
+
+std::filesystem::path Project::dataPath() const { return root / ".strafe" / "editor.project"; }
+
+bool Project::saveData() const { return json::saveFile(dataPath().string(), data); }
+
+std::string_view Project::previewModel(std::string_view material) const {
+  const auto found = std::ranges::find(data.material_previews, material, &MaterialPreview::material);
+  return found == data.material_previews.end() ? std::string_view{} : std::string_view(found->model);
+}
+
+void Project::setPreviewModel(std::string_view material, std::string_view model) {
+  std::vector<MaterialPreview> &previews = data.material_previews;
+  const auto found = std::ranges::find(previews, material, &MaterialPreview::material);
+  if (model.empty()) {
+    if (found == previews.end()) {
+      return;
+    }
+    previews.erase(found);
+  } else if (found != previews.end()) {
+    if (found->model == model) {
+      return;
+    }
+    found->model = model;
+  } else {
+    previews.push_back({.material = std::string(material), .model = std::string(model)});
+  }
+  saveData();
 }
 
 std::filesystem::path findXmakeProject(const std::filesystem::path &folder) {

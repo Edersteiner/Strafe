@@ -31,6 +31,12 @@ renderer::TextureId Renderer::defaultTexture() { return instance().defaultTextur
 
 std::optional<gfx::ShaderId> Renderer::loadShader(std::string_view name) { return instance().loadShader(name); }
 
+const gfx::ShaderReflection &Renderer::shaderReflection(gfx::ShaderId shader) {
+  return instance().shaderReflection(shader);
+}
+
+const std::vector<std::string> &Renderer::shaderDirectories() { return instance().shaderDirectories(); }
+
 std::optional<renderer::MaterialId> Renderer::createMaterial(gfx::ShaderId shader) {
   return instance().createMaterial(shader);
 }
@@ -43,6 +49,10 @@ void Renderer::destroyMaterial(renderer::MaterialId material) { instance().destr
 
 bool Renderer::setParam(renderer::MaterialId material, std::string_view name, const renderer::MaterialParam &value) {
   return instance().setParam(material, name, value);
+}
+
+bool Renderer::replaceMaterial(renderer::MaterialId target, renderer::MaterialId source) {
+  return instance().replaceMaterial(target, source);
 }
 
 renderer::FrameDesc &Renderer::frame() { return instance().frame(); }

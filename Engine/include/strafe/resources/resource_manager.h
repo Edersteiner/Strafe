@@ -117,6 +117,9 @@ public:
   // fails, and a path that failed isn't tried again.
   template <Kind Resource> Handle<Resource> load(std::string_view path);
   TextureHandle loadTexture(std::string_view path, renderer::ColorSpace color_space);
+  // A material from the text of a .material file, read as its file would be,
+  // but not kept as a resource: the caller destroys it.
+  std::optional<renderer::MaterialId> createMaterial(std::string_view text, const std::string &path);
 
   // Invalid for a null handle or one that isn't loaded.
   template <Kind Resource> Traits<Resource>::Id get(Handle<Resource> handle) const {

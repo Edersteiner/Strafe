@@ -39,3 +39,8 @@ struct PassAttribute {
 struct MaterialAttribute {
     string type;
 };
+
+// Marks a float3 or float4 material parameter as a color, which tools edit
+// with a color picker, for example [Color] float4 tint.
+[__AttributeUsage(_AttributeTargets.Var)]
+struct ColorAttribute {};

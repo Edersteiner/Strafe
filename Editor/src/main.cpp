@@ -11,7 +11,5 @@ int main(int argc, char **argv) {
        .draw_gizmos = true,
        .app_id = "strafe-editor",
        // Shows the open game's files as they're edited, in every build.
-       .hot_reload = true,
-       // The content root is the open game's folder, which holds its sources.
-       .source_folders = false});
+       .hot_reload = true});
 }

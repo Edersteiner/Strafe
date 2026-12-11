@@ -7,6 +7,7 @@
 #include "ui/widgets/view_tabs.h"
 
 #include "strafe/app_data.h"
+#include "strafe/core/json.h"
 #include "strafe/core/log.h"
 #include "strafe/engine.h"
 #include "strafe/game_data.h"
@@ -183,6 +184,10 @@ bool EditorApp::openProject(const std::filesystem::path &path) {
     return false;
   }
   project_ = {.root = root, .xmake_project = findXmakeProject(root), .name = name, .game_data = std::move(*data)};
+  if (std::filesystem::is_regular_file(project_->dataPath())) {
+    // A file that can't be read is logged, and the editor starts without it.
+    project_->data = json::loadFile<ProjectData>(project_->dataPath().string()).value_or(ProjectData{});
+  }
 
   log::info("Opened project {} at {}", name, root.string());
   // The game's assets and shaders load from its folder, as they would next to its executable.

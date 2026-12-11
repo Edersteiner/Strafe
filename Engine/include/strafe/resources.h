@@ -5,6 +5,8 @@
 #include "strafe/resources/handle.h"
 #include "strafe/resources/resource_manager.h"
 
+#include <optional>
+#include <string>
 #include <string_view>
 
 namespace strafe {
@@ -26,6 +28,12 @@ public:
   }
   static TextureHandle loadTexture(std::string_view path, renderer::ColorSpace color_space) {
     return manager().loadTexture(path, color_space);
+  }
+  // A material from the text of a .material file, as its file would load, for
+  // a preview of unsaved changes. The caller destroys it with
+  // Renderer::destroyMaterial. path names the text in messages.
+  static std::optional<renderer::MaterialId> createMaterial(std::string_view text, const std::string &path) {
+    return manager().createMaterial(text, path);
   }
 
   // What the renderer draws with. Invalid for a null handle.

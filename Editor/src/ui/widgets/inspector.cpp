@@ -392,6 +392,34 @@ InspectResult editBuiltin(std::string_view name, Value &value) {
   return {};
 }
 
+// The picker's popup ends its drags outside the item, so an edit ends when
+// the item stops being active, rather than at IsItemDeactivatedAfterEdit.
+InspectResult editColor(std::string_view type_name, Value &value) {
+  constexpr ImGuiColorEditFlags kFlags = ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR;
+  bool changed = false;
+  if (type_name == "strafe::Vec3") {
+    std::array<float, 3> color = floatsOf<3>(value);
+    changed = ImGui::ColorEdit3("##value", color.data(), kFlags);
+    if (changed) {
+      value = floatsValue(color);
+    }
+  } else if (type_name == "strafe::Vec4") {
+    std::array<float, 4> color = floatsOf<4>(value, {0.0f, 0.0f, 0.0f, 1.0f});
+    changed = ImGui::ColorEdit4("##value", color.data(), kFlags | ImGuiColorEditFlags_AlphaBar);
+    if (changed) {
+      value = floatsValue(color);
+    }
+  } else {
+    return editBuiltin(type_name, value);
+  }
+  ImGuiStorage &storage = *ImGui::GetStateStorage();
+  const ImGuiID was_active_id = ImGui::GetID("##was_active");
+  const bool active = ImGui::IsItemActive();
+  const bool was_active = storage.GetBool(was_active_id);
+  storage.SetBool(was_active_id, active);
+  return {.changed = changed, .finished = !active && (changed || was_active)};
+}
+
 InspectResult editEnum(const gamedata::Type &type, Value &value) {
   const auto *current = std::get_if<std::string>(&value.data);
   const std::string preview = current != nullptr ? *current : "";
@@ -634,7 +662,7 @@ bool listed(const std::vector<std::string> *names, std::string_view name) {
 InspectResult recordRows(
     const Context &context, const gamedata::Type &type, Value &value, const Value *base,
     const Exposure *exposure = nullptr, const std::vector<std::string> *exposed_only = nullptr,
-    std::string_view hidden = {}) {
+    std::string_view hidden = {}, const std::vector<std::string> *color_fields = nullptr) {
   const ScopeGuard scope(context, {.type = &type, .value = &value, .base = base});
   // Room for each row's exposure toggle, which beginRow draws before the row.
   const float toggle_room = exposure != nullptr ? toggleWidth() : 0.0f;
@@ -683,6 +711,9 @@ InspectResult recordRows(
     if (parts) {
       beginRow(label, false, &reset);
       edit = editPart(*parts, source->path, working);
+    } else if (color_fields != nullptr && std::ranges::find(*color_fields, field.name) != color_fields->end()) {
+      beginRow(label, false, &reset);
+      edit = editColor(field.type, working);
     } else {
       edit = valueRows(context, label, field.type, working, nested ? inherited : nullptr, &reset);
     }
@@ -1047,7 +1078,8 @@ InspectResult inspect(
     ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 0.5f);
     ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch, 0.5f);
     if (record) {
-      result = recordRows(context, *type, value, options.base, options.exposure, options.exposed_only);
+      result = recordRows(
+          context, *type, value, options.base, options.exposure, options.exposed_only, {}, options.color_fields);
     } else {
       bool unused = false;
       result = valueRows(context, Label{.text = id}, type_name, value, nullptr, &unused);

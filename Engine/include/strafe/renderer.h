@@ -10,7 +10,9 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
+#include <vector>
 
 namespace strafe {
 class Application;
@@ -48,6 +50,9 @@ public:
 
   // Compiles shaders/<name>.slang and builds its pipeline.
   static std::optional<gfx::ShaderId> loadShader(std::string_view name);
+  static const gfx::ShaderReflection &shaderReflection(gfx::ShaderId shader);
+  // The folders loadShader looks in, first to last.
+  static const std::vector<std::string> &shaderDirectories();
   static std::optional<renderer::MaterialId> createMaterial(gfx::ShaderId shader);
   // Starts with the parent's values, and follows the parent's changes to any
   // parameter it doesn't set itself. MaterialInstance owns one for you.
@@ -57,6 +62,10 @@ public:
   static void destroyMaterial(renderer::MaterialId material);
   // Sets one material field by name.
   static bool setParam(renderer::MaterialId material, std::string_view name, const renderer::MaterialParam &value);
+  // Shows source's shader and values under target's id, and target's
+  // instances follow. source becomes invalid. Fails when source is an
+  // instance of target, destroying source.
+  static bool replaceMaterial(renderer::MaterialId target, renderer::MaterialId source);
 
   // The frame being built, for its camera, views and light. Starts each frame
   // default constructed with no draws, before App::onUpdate.

@@ -82,6 +82,8 @@ public:
   // materials for the new layout. Runs between frames.
   void reloadShaders();
   const gfx::ShaderReflection &shaderReflection(gfx::ShaderId shader) const { return pipelines_.reflection(shader); }
+  // Searched first to last for shaders/<name>.slang.
+  const std::vector<std::string> &shaderDirectories() const { return pipelines_.shaderDirectories(); }
 
   std::optional<MaterialId> createMaterial(gfx::ShaderId shader);
   // Starts with the parent's values, and follows the parent's changes to any
