@@ -8,6 +8,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <vector>
 
 namespace strafe {
 
@@ -50,10 +51,18 @@ public:
     return text && replaceFile(path, *text);
   }
 
+  // Whether name can name a file of the folder: letters, digits, - and _.
+  static bool isValidName(std::string_view name);
+  // The names of the folder's files with extension, like ".save", sorted.
+  static std::vector<std::string> names(std::string_view extension);
+
+  // Writes text, which may be binary, to a temporary file next to path and
+  // then renames it over path, so a crash never leaves half a file. Creates
+  // the folder when needed. Logs any error.
+  static bool replaceFile(const std::filesystem::path &path, std::string_view text);
+
 private:
   friend class Application;
-
-  static bool replaceFile(const std::filesystem::path &path, std::string_view text);
 
   // Set by Application while the app runs.
   static const std::filesystem::path *folder_;

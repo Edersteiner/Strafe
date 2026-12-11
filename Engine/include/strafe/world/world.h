@@ -4,6 +4,7 @@
 #include "strafe/core/json_value.h"
 #include "strafe/ecs/registry.h"
 #include "strafe/world/map.h"
+#include "strafe/world/save_file.h"
 
 #include <cstddef>
 #include <optional>
@@ -43,18 +44,26 @@ public:
   ecs::Registry &entities() { return entities_; }
   const Map &map() const { return map_; }
 
+  // What loadRequested did.
+  struct Requests {
+    bool map_loaded = false;
+    bool save_loaded = false;
+  };
+
   // Waits for loadRequested, so the registry never changes in the middle of a
   // system.
   void load(std::string path) { requested_ = std::move(path); }
   // Replaces every entity with the requested map's. Keeps the current map
-  // when the new one has any error. True when a map was loaded.
+  // when the new one has any error.
   //
   // Without a request, brings the map up to date with its files when they
   // changed, keeping what the game did: only what the files changed is
   // written onto the entities, placements added or removed spawn or destroy
   // theirs, and entities the game destroyed stay destroyed. That isn't a new
-  // map, so it's false.
-  bool loadRequested();
+  // map, so map_loaded stays false.
+  //
+  // Then saves and loads the states asked for.
+  Requests loadRequested();
 
   // Writes the world as name.save in the app's data folder, or replaces it
   // from there, at the next loadRequested after any map it loads. A save
@@ -62,6 +71,17 @@ public:
   // and _.
   void saveState(std::string name);
   void loadState(std::string name);
+
+  // The world as a save holds it. Empty after logging a value JSON can't hold.
+  std::optional<SaveFile> makeSave();
+  // Replaces the world with save right away, brought up to date with the
+  // map's files. source names it in messages. False after logging every
+  // error, with the world as it was.
+  bool restore(SaveFile save, const std::string &source);
+
+  // While held, changes to the map's files wait, and apply at the first
+  // loadRequested after. A demo holds them, since it doesn't record them.
+  void holdReloads(bool held) { reloads_held_ = held; }
 
   void drawBrushes() const;
 
@@ -105,7 +125,8 @@ private:
   // now, keeping what the game did.
   Changes update(Loaded loaded);
   void writeSave(const std::string &name);
-  void readSave(const std::string &name);
+  // True when the world was replaced.
+  bool readSave(const std::string &name);
   // The map's file and its definitions', each change of which reloads it.
   void watchFiles(const std::string &map, const std::vector<std::string> &definitions);
   void unwatchFiles();
@@ -122,6 +143,7 @@ private:
   // A file of the map changed, so it's brought up to date at the next
   // loadRequested, however many changed.
   bool dirty_ = false;
+  bool reloads_held_ = false;
 };
 
 } // namespace strafe::world

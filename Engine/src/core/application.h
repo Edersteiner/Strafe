@@ -1,6 +1,7 @@
 #pragma once
 
 #include "console/console_manager.h"
+#include "demo/demos.h"
 #include "input/input_manager.h"
 #include "strafe/app.h"
 #include "strafe/core/file_watcher.h"
@@ -55,6 +56,9 @@ public:
   float time() const;
   void quit() { running_ = false; }
   ui::PerfOverlay &perfOverlay() { return perf_overlay_; }
+  demo::Demos &demos() { return demos_; }
+  uint32_t frameRateLimit() const { return frame_rate_limit_; }
+  void setFrameRateLimit(uint32_t frames_per_second);
   FileWatcher &fileWatcher() { return file_watcher_; }
 
 private:
@@ -66,6 +70,8 @@ private:
   // Gives the event to the console, the UI or the game.
   void dispatchEvent(const SDL_Event &event);
   void render();
+  // Waits out what's left of the frame under the frame rate limit.
+  void limitFrameRate();
 
   App &app_;
   // onShutdown only runs for an app whose onInit was called.
@@ -82,6 +88,11 @@ private:
   console::ConsoleManager console_;
   FileWatcher file_watcher_;
   ui::PerfOverlay perf_overlay_;
+  demo::Demos demos_;
+  // Frames per second at most, or 0 for no limit.
+  uint32_t frame_rate_limit_ = 0;
+  // When the next frame may start, on SDL's clock.
+  uint64_t next_frame_ns_ = 0;
   // Text from a key that triggered an engine action is dropped so the key
   // that closes the console doesn't type into it.
   bool drop_text_ = false;

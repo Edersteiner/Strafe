@@ -15,14 +15,12 @@
 #include "strafe/world/world.h"
 
 #include <algorithm>
-#include <filesystem>
 #include <format>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <variant>
 #include <vector>
 
@@ -133,6 +131,17 @@ void reload() { Console::print("Reloading every watched file ({})", Engine::relo
 void perf(std::optional<bool> shown) {
   Engine::showPerfOverlay(shown.value_or(!Engine::perfOverlayShown()));
   Console::print("The performance overlay is {}", Engine::perfOverlayShown() ? "on" : "off");
+}
+
+void framerate(std::optional<uint32_t> limit) {
+  if (limit) {
+    Engine::setFrameRateLimit(*limit);
+  }
+  if (Engine::frameRateLimit() == 0) {
+    Console::print("The frame rate has no limit");
+  } else {
+    Console::print("The frame rate is limited to {} frames per second", Engine::frameRateLimit());
+  }
 }
 
 void drawGizmos(std::optional<bool> shown) {
@@ -249,20 +258,35 @@ bool Argument<SaveName>::read(ArgumentReader &in, SaveName &value) {
   return true;
 }
 
-std::vector<std::string> Argument<SaveName>::choices() {
-  std::vector<std::string> names;
-  std::error_code error;
-  for (const auto &entry : std::filesystem::directory_iterator(AppData::folder(), error)) {
-    if (entry.path().extension() == ".save") {
-      names.push_back(entry.path().stem().string());
-    }
-  }
-  std::ranges::sort(names);
-  return names;
-}
+std::vector<std::string> Argument<SaveName>::choices() { return AppData::names(".save"); }
 
 void save(const std::optional<SaveName> &name) { World::saveState(name ? name->name : world::kQuickSave); }
 
 void load(const std::optional<SaveName> &name) { World::loadState(name ? name->name : world::kQuickSave); }
+
+bool Argument<DemoName>::read(ArgumentReader &in, DemoName &value) {
+  std::string_view word;
+  if (!in.readWord(word)) {
+    return false;
+  }
+  value.name = word;
+  return true;
+}
+
+std::vector<std::string> Argument<DemoName>::choices() { return AppData::names(".demo"); }
+
+void record(const DemoName &name) { Engine::recordDemo(name.name); }
+
+void playdemo(const DemoName &name) { Engine::playDemo(name.name); }
+
+void timedemo(const DemoName &name) { Engine::timeDemo(name.name); }
+
+void stop() {
+  if (!Engine::recordingDemo() && !Engine::playingDemo()) {
+    Console::print("No demo is recording or playing");
+    return;
+  }
+  Engine::stopDemo();
+}
 
 } // namespace strafe::console

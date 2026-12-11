@@ -26,10 +26,29 @@ struct InputAction {
     bool pressed = false;
     bool just_pressed = false;
     bool just_released = false;
+
+    bool operator==(const PlayerState &) const = default;
   };
 
   std::vector<InputBinding> bindings;
   std::array<PlayerState, kMaxPlayers> players{};
+};
+
+// All the game can read of the devices in one frame: each of its actions'
+// states for every player and the mouse movement.
+struct InputSnapshot {
+  struct Action {
+    std::string name;
+    std::array<InputAction::PlayerState, kMaxPlayers> players{};
+
+    bool operator==(const Action &) const = default;
+  };
+
+  std::vector<Action> actions;
+  Vec2 mouse_delta;
+  bool relative_mouse = false;
+
+  bool operator==(const InputSnapshot &) const = default;
 };
 
 // The state behind Input. Application owns it and drives its frame, and the
@@ -58,6 +77,13 @@ public:
   bool pressesEngineAction(const SDL_Event &event) const;
   // False for an action the game removed.
   bool isEngineActionJustPressed(std::string_view action_name) const;
+
+  // What the game reads after this frame's update, by action name.
+  InputSnapshot snapshot() const;
+  // Makes the game read snapshot until the next update, as though the
+  // devices had done that. Its actions missing from snapshot read as
+  // released, and snapshot's that it doesn't have are ignored.
+  void apply(const InputSnapshot &snapshot);
 
 private:
   friend class strafe::Input;

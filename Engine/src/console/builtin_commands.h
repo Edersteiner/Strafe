@@ -6,6 +6,7 @@
 #include "strafe/renderer.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -37,6 +38,18 @@ template <> struct Argument<SaveName> {
   static std::vector<std::string> choices();
 };
 
+// The name of a demo, completed from those in the app's data folder.
+struct DemoName {
+  std::string name;
+};
+
+template <> struct Argument<DemoName> {
+  static constexpr std::string_view kType = "demo";
+  static constexpr size_t kWords = 1;
+  static bool read(ArgumentReader &in, DemoName &value);
+  static std::vector<std::string> choices();
+};
+
 // Lists every command, or explains one.
 [[command]] void help(const std::optional<CommandName> &command);
 
@@ -57,6 +70,9 @@ template <> struct Argument<SaveName> {
 
 // Shows or hides frames per second and frame time, or toggles them.
 [[command]] void perf(std::optional<bool> shown);
+
+// Limits frames per second, 0 for no limit, or shows the limit.
+[[command]] void framerate(std::optional<uint32_t> limit);
 
 // Shows or hides the gizmos games and tools draw, or toggles them.
 [[command]] void drawGizmos(std::optional<bool> shown);
@@ -96,5 +112,17 @@ template <> struct Argument<SaveName> {
 
 // Replaces the world with a save at the start of the next frame, quick by default.
 [[command]] void load(const std::optional<SaveName> &name);
+
+// Records a demo from the start of the next frame until stop.
+[[command]] void record(const DemoName &name);
+
+// Plays a demo from the start of the next frame, in time with the clock.
+[[command]] void playdemo(const DemoName &name);
+
+// Plays a demo as fast as the game draws, then shows the frames per second.
+[[command]] void timedemo(const DemoName &name);
+
+// Ends the recording, writing it, or the demo playing.
+[[command]] void stop();
 
 } // namespace strafe::console

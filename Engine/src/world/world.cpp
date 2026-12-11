@@ -11,8 +11,6 @@
 #include "world/map_reload.h"
 #include "world/save_state.h"
 
-#include <algorithm>
-#include <cctype>
 #include <cstddef>
 #include <filesystem>
 #include <optional>
@@ -27,13 +25,11 @@ namespace strafe::world {
 namespace {
 
 bool validSaveName(std::string_view name) {
-  const bool valid = !name.empty() && std::ranges::all_of(name, [](char c) {
-    return std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '-' || c == '_';
-  });
-  if (!valid) {
+  if (!AppData::isValidName(name)) {
     log::error("'{}' can't name a save, which takes letters, digits, - and _", name);
+    return false;
   }
-  return valid;
+  return true;
 }
 
 std::optional<SaveFile> readSaveFile(const std::string &path) {
@@ -63,8 +59,8 @@ void World::shutdown() {
   dirty_ = false;
 }
 
-bool World::loadRequested() {
-  bool loaded = false;
+World::Requests World::loadRequested() {
+  Requests done;
   if (requested_) {
     const std::string path = std::move(*requested_);
     requested_.reset();
@@ -81,11 +77,11 @@ bool World::loadRequested() {
       placements_ = std::move(read_map->placements);
       watchFiles(map_.path, read_map->definitions);
       log::info("Loaded map {} with {} entities", path, entities_.size());
-      loaded = true;
+      done.map_loaded = true;
     } else {
       log::error("{}: not loaded, keeping {}", path, map_.path.empty() ? "no map" : map_.path);
     }
-  } else if (dirty_) {
+  } else if (dirty_ && !reloads_held_) {
     dirty_ = false;
     reload();
   }
@@ -94,10 +90,10 @@ bool World::loadRequested() {
     if (request.save) {
       writeSave(request.name);
     } else {
-      readSave(request.name);
+      done.save_loaded = readSave(request.name) || done.save_loaded;
     }
   }
-  return loaded;
+  return done;
 }
 
 void World::saveState(std::string name) {
@@ -188,16 +184,10 @@ World::Changes World::update(Loaded loaded) {
   return changes;
 }
 
-void World::writeSave(const std::string &name) {
-  if (AppData::folder().empty()) {
-    log::error("Can't save {}, since the app has no data folder", name);
-    return;
-  }
-  const std::string path = AppData::pathOf<SaveFile>(name).string();
+std::optional<SaveFile> World::makeSave() {
   std::optional<std::vector<SavedPool>> pools = savePools(*components_, entities_);
   if (!pools) {
-    log::error("{}: not saved", path);
-    return;
+    return std::nullopt;
   }
   ecs::Registry::Slots slots = entities_.slots();
   SaveFile save{
@@ -215,39 +205,54 @@ void World::writeSave(const std::string &name) {
         .entity = placement.entity,
     });
   }
-  if (!AppData::save(name, save)) {
+  return save;
+}
+
+void World::writeSave(const std::string &name) {
+  if (AppData::folder().empty()) {
+    log::error("Can't save {}, since the app has no data folder", name);
+    return;
+  }
+  const std::string path = AppData::pathOf<SaveFile>(name).string();
+  const std::optional<SaveFile> save = makeSave();
+  if (!save || !AppData::save(name, *save)) {
     log::error("{}: not saved", path);
     return;
   }
   log::info("Saved {} entities to {}", entities_.size(), path);
 }
 
-void World::readSave(const std::string &name) {
+bool World::readSave(const std::string &name) {
   if (AppData::folder().empty()) {
     log::error("Can't load {}, since the app has no data folder", name);
-    return;
+    return false;
   }
   const std::string path = AppData::pathOf<SaveFile>(name).string();
   std::optional<SaveFile> save = readSaveFile(path);
-  if (!save) {
-    return;
+  if (!save || !restore(std::move(*save), path)) {
+    return false;
   }
+  log::info("Loaded {} with {} entities", path, entities_.size());
+  return true;
+}
+
+bool World::restore(SaveFile save, const std::string &source) {
   // The map as its files are now, which the save is brought up to date with.
   std::optional<Loaded> loaded;
-  if (!save->map.empty()) {
-    loaded = read(save->map);
+  if (!save.map.empty()) {
+    loaded = read(save.map);
     if (!loaded) {
-      log::error("{}: not loaded, since its map {} has errors", path, save->map);
-      return;
+      log::error("{}: not loaded, since its map {} has errors", source, save.map);
+      return false;
     }
   }
   // Into a registry of its own, so an error leaves the world untouched.
   ecs::Registry restored;
-  bool ok = restoreRegistry(*components_, *save, restored, path);
+  bool ok = restoreRegistry(*components_, save, restored, source);
   std::vector<Placement> placements;
-  placements.reserve(save->placements.size());
-  for (SavedPlacement &saved : save->placements) {
-    std::optional<std::vector<ComponentValue>> values = valuesFromObject(*components_, saved.values, path);
+  placements.reserve(save.placements.size());
+  for (SavedPlacement &saved : save.placements) {
+    std::optional<std::vector<ComponentValue>> values = valuesFromObject(*components_, saved.values, source);
     if (!values) {
       ok = false;
       continue;
@@ -260,8 +265,8 @@ void World::readSave(const std::string &name) {
     });
   }
   if (!ok) {
-    log::error("{}: not loaded, keeping the world as it is", path);
-    return;
+    log::error("{}: not loaded, keeping the world as it is", source);
+    return false;
   }
 
   entities_.swap(restored);
@@ -273,14 +278,14 @@ void World::readSave(const std::string &name) {
       log::info(
           "{}: the map's files changed since the save, so its placements were brought up to date: {} changed, {} "
           "added, {} removed",
-          path, changes.changed, changes.added, changes.removed);
+          source, changes.changed, changes.added, changes.removed);
     }
   } else {
     map_ = {};
     placements_.clear();
     unwatchFiles();
   }
-  log::info("Loaded {} with {} entities", path, entities_.size());
+  return true;
 }
 
 void World::watchFiles(const std::string &map, const std::vector<std::string> &definitions) {

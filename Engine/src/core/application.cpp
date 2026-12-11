@@ -55,6 +55,8 @@ bool Application::initialize(const AppConfig &config) {
   if (!registerGenerated()) {
     return false;
   }
+  demos_.initialize(config.title, input_, world_);
+  setFrameRateLimit(config.frame_rate_limit);
 
   if (!config.app_id.empty()) {
     SDL_SetHint(SDL_HINT_APP_ID, config.app_id.c_str());
@@ -259,13 +261,54 @@ void Application::run() {
     delta_seconds_ = static_cast<float>(now_ns - last_ticks_ns) / 1'000'000'000.0f;
     last_ticks_ns = now_ns;
     perf_overlay_.record(delta_seconds_);
-    if (world_.loadRequested()) {
-      app_.onMapLoaded();
-    }
-    app_.onUpdate(delta_seconds_);
-    systems_.run(ecs::Stage::Update, world_.entities(), delta_seconds_);
+    // Once a frame, or while a demo plays, once for each recorded frame the
+    // clock has reached, each after the world's requests as when recorded.
+    demos_.beginFrame();
+    do {
+      const world::World::Requests loaded = world_.loadRequested();
+      if (loaded.map_loaded) {
+        app_.onMapLoaded();
+      }
+      // A demo holds input only, so it can't replay a world loaded by command.
+      if ((loaded.map_loaded || loaded.save_loaded) && (demos_.recording() || demos_.playing())) {
+        log::warn("A {} was loaded, so the demo stops", loaded.save_loaded ? "save" : "map");
+        demos_.stop();
+      }
+      const std::optional<float> update_seconds = demos_.update(delta_seconds_);
+      if (!update_seconds) {
+        break;
+      }
+      app_.onUpdate(*update_seconds);
+      systems_.run(ecs::Stage::Update, world_.entities(), *update_seconds);
+    } while (demos_.playing());
 
+    demos_.beginRender();
     render();
+    demos_.endRender();
+    limitFrameRate();
+  }
+}
+
+void Application::setFrameRateLimit(uint32_t frames_per_second) {
+  frame_rate_limit_ = frames_per_second;
+  next_frame_ns_ = 0;
+}
+
+void Application::limitFrameRate() {
+  if (frame_rate_limit_ == 0) {
+    return;
+  }
+  const uint64_t period_ns = 1'000'000'000ULL / frame_rate_limit_;
+  const uint64_t now_ns = SDL_GetTicksNS();
+  // Deadlines a whole period apart keep the average rate when a frame wakes
+  // late. One that fell more than a frame behind starts over from now, so a
+  // slow frame isn't followed by a burst of fast ones.
+  next_frame_ns_ += period_ns;
+  if (next_frame_ns_ + period_ns < now_ns) {
+    next_frame_ns_ = now_ns;
+  }
+  if (next_frame_ns_ > now_ns) {
+    SDL_DelayPrecise(next_frame_ns_ - now_ns);
   }
 }
 
@@ -308,6 +351,7 @@ void Application::render() {
   systems_.run(ecs::Stage::Render, world_.entities(), delta_seconds_);
   app_.onRender();
   perf_overlay_.draw();
+  demos_.drawOverlay();
   console_.draw();
 
   ui::endRenderImgui();
@@ -327,6 +371,8 @@ void Application::shutdown() {
   if (app_initialized_) {
     app_.onShutdown();
   }
+  // While the world and its facades are still there to save from.
+  demos_.shutdown();
   // Components hold handles and free their material instances through the
   // facades, so they go first, then the resources, then the renderer.
   world_.shutdown();
@@ -364,6 +410,14 @@ const ecs::ComponentRegistry &Engine::components() { return application().compon
 ecs::Schedule &Engine::systems() { return application().systems(); }
 bool Engine::perfOverlayShown() { return application().perfOverlay().shown; }
 void Engine::showPerfOverlay(bool shown) { application().perfOverlay().shown = shown; }
+void Engine::recordDemo(std::string name) { application().demos().record(std::move(name)); }
+void Engine::playDemo(std::string name) { application().demos().play(std::move(name), false); }
+void Engine::timeDemo(std::string name) { application().demos().play(std::move(name), true); }
+void Engine::stopDemo() { application().demos().stop(); }
+bool Engine::recordingDemo() { return application().demos().recording(); }
+bool Engine::playingDemo() { return application().demos().playing(); }
+uint32_t Engine::frameRateLimit() { return application().frameRateLimit(); }
+void Engine::setFrameRateLimit(uint32_t frames_per_second) { application().setFrameRateLimit(frames_per_second); }
 float Engine::time() { return application().time(); }
 void Engine::quit() { application().quit(); }
 WatchId Engine::watchFile(const std::filesystem::path &file, FileWatcher::ChangeFn on_change) {

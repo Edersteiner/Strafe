@@ -305,6 +305,34 @@ bool InputManager::isEngineActionJustPressed(std::string_view action_name) const
   return it != actions_.end() && std::ranges::any_of(it->second.players, &InputAction::PlayerState::just_pressed);
 }
 
+InputSnapshot InputManager::snapshot() const {
+  InputSnapshot snapshot{.mouse_delta = mouse_delta_, .relative_mouse = wants_relative_mouse_};
+  for (const auto &[name, action] : actions_) {
+    if (!name.starts_with(kEngineActionPrefix)) {
+      snapshot.actions.push_back({.name = name, .players = action.players});
+    }
+  }
+  // Sorted, since the map's order differs between runs and equal states
+  // should compare equal.
+  std::ranges::sort(snapshot.actions, {}, &InputSnapshot::Action::name);
+  return snapshot;
+}
+
+void InputManager::apply(const InputSnapshot &snapshot) {
+  for (auto &[name, action] : actions_) {
+    if (name.starts_with(kEngineActionPrefix)) {
+      continue;
+    }
+    const auto found = std::ranges::find(snapshot.actions, name, &InputSnapshot::Action::name);
+    action.players = found != snapshot.actions.end() ? found->players : decltype(action.players){};
+  }
+  mouse_delta_ = snapshot.mouse_delta;
+  if (wants_relative_mouse_ != snapshot.relative_mouse) {
+    wants_relative_mouse_ = snapshot.relative_mouse;
+    applyMouseMode();
+  }
+}
+
 void InputManager::addGamepad(uint32_t id) {
   if (std::ranges::find(gamepads_, id, &Gamepad::id) != gamepads_.end()) {
     return;

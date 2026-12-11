@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 
 namespace strafe {
@@ -25,6 +26,9 @@ struct AppConfig {
   // Reads assets and shaders from the folders the app was built from instead
   // of the copies staged next to it, so edits to them reach the running app.
   bool source_folders = kDebugBuild;
+  // Frames per second at most, or 0 for no limit. The framerate console
+  // command changes it.
+  uint32_t frame_rate_limit = 0;
 };
 
 // Each game implements this. Engine, Input and Renderer are usable from

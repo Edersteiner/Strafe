@@ -3,7 +3,9 @@
 #include "strafe/core/file_watcher.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
+#include <string>
 
 namespace strafe {
 
@@ -53,6 +55,24 @@ public:
   // Calls back for every watched file at the start of the next frame, even
   // while hot reload is off. Returns how many there are.
   static size_t reloadAll();
+
+  // Demos, as .demo files in AppData's folder. A recording holds the world
+  // when it starts and each frame's game input and delta seconds after. Each
+  // takes effect at the start of the next frame and ends the demo before it.
+  static void recordDemo(std::string name);
+  // Plays a demo in time with the clock, from its world, until it ends or
+  // stopDemo. The game reads the demo's input instead of the player's.
+  static void playDemo(std::string name);
+  // Plays a demo as fast as the game draws, then logs the frames per second.
+  static void timeDemo(std::string name);
+  // Ends a recording, writing it, or the demo playing.
+  static void stopDemo();
+  static bool recordingDemo();
+  static bool playingDemo();
+
+  // Frames per second at most, or 0 for no limit.
+  static uint32_t frameRateLimit();
+  static void setFrameRateLimit(uint32_t frames_per_second);
 
   // Seconds since the engine started.
   static float time();
