@@ -40,6 +40,7 @@ target("Strafe")
 -- build/<plat>/<arch>/<mode>/<name>/, and stages the runtime files next to it:
 --   engine/shaders/  the engine's Slang library and materials
 --   engine/fonts/    the UI font and its license
+--   engine/images/   images for the UI, like the logo
 --   shaders/         the app's own shaders, searched first
 --   assets/          the app's assets
 -- The app's shaders/ and assets/ sit next to its xmake.lua and are optional.
@@ -68,6 +69,7 @@ rule("strafe.app")
       local staged = {
         { path.join(os.projectdir(), "Engine", "shaders"), path.join(outdir, "engine", "shaders") },
         { path.join(os.projectdir(), "Engine", "fonts"), path.join(outdir, "engine", "fonts") },
+        { path.join(os.projectdir(), "Engine", "images"), path.join(outdir, "engine", "images") },
         { path.join(target:scriptdir(), "shaders"), path.join(outdir, "shaders") },
         { path.join(target:scriptdir(), "assets"), path.join(outdir, "assets") },
       }

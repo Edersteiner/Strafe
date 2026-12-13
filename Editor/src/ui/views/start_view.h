@@ -10,7 +10,7 @@ namespace strafe::editor {
 class EditorApp;
 
 // What the editor shows until a game is open: a card in the middle of the tab
-// with the editor's name and a way to open a game. Opening one closes it for
+// with the logo and a way to open a game. Opening one closes it for
 // good, since a session edits one game.
 class StartView : public View {
 public:

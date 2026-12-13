@@ -5,6 +5,7 @@
 #include "core/main_thread.h"
 #include "core/recent_projects.h"
 
+#include "strafe/ui/image.h"
 #include "strafe/ui/theme.h"
 
 #include <imgui.h>
@@ -27,6 +28,7 @@ constexpr float kCardWidth = 420.0f;
 constexpr ImVec2 kCardPadding(32.0f, 28.0f);
 constexpr float kCardRounding = 8.0f;
 constexpr float kTitleSize = 30.0f;
+constexpr std::string_view kLogo = "images/strafe.png";
 constexpr float kButtonPaddingY = 8.0f;
 constexpr float kRecentRowRounding = 6.0f;
 
@@ -70,6 +72,19 @@ bool recentRow(const RecentProject &project, bool missing) {
   return clicked && !missing;
 }
 
+// The logo across the card, or the name in text when the logo can't load.
+void drawTitle() {
+  const ui::Image logo = ui::engineImage(kLogo);
+  if (!logo.valid()) {
+    ImGui::PushFont(ui::boldFont(), kTitleSize);
+    centeredText("Strafe Editor");
+    ImGui::PopFont();
+    return;
+  }
+  const float width = ImGui::GetContentRegionAvail().x;
+  ImGui::Image(logo.texture, {width, width * logo.size.y / logo.size.x});
+}
+
 } // namespace
 
 void StartView::drawContents() {
@@ -86,9 +101,7 @@ void StartView::drawContents() {
   constexpr ImGuiChildFlags kCard =
       ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_AutoResizeY;
   if (ImGui::BeginChild("card", {kCardWidth, 0.0f}, kCard)) {
-    ImGui::PushFont(ui::boldFont(), kTitleSize);
-    centeredText("Strafe Editor");
-    ImGui::PopFont();
+    drawTitle();
 
     ImGui::PushStyleColor(ImGuiCol_Text, ui::color(ui::Color::TextMuted));
     centeredText("Open a game's folder to start editing");

@@ -75,6 +75,10 @@ public:
   // Shows source's image under target's id, for every material sampling it,
   // and frees the old image once no frame uses it. source becomes invalid.
   bool replaceTexture(TextureId target, TextureId source);
+  // For handing the texture to ImGui. Null for an invalid id.
+  VkImageView textureView(TextureId texture) const {
+    return textures_.valid(texture) ? textures_.image(texture).view : VK_NULL_HANDLE;
+  }
 
   // Compiles shaders/<name>.slang and builds its pipeline.
   std::optional<gfx::ShaderId> loadShader(std::string_view name);

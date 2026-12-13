@@ -1,4 +1,6 @@
-# Strafe
+<p align="center">
+  <img src="Meta/strafe.png" alt="Strafe" width="600">
+</p>
 
 A C++ Game Engine, built on Vulkan 1.4.
 
@@ -15,13 +17,24 @@ Made for my game engine specialization course. So far it has:
   entities, each of which can only change values on its definition
 - Reflection through `[[reflect]]` attributes and a codegen step, with a runtime
   type registry and JSON serialization built on it
+- Hot reload: shaders, textures, materials, models, maps and entity definitions
+  reload when their files change, and a file that fails to load keeps what was
+  loaded before
+- Save states: `save` and `load` write and restore the whole world
+- Demos: `record` saves the input and frame times of a play session, which
+  `playdemo` and `timedemo` replay, checking that the world matches the
+  recording as it goes
 - A developer console with commands from `[[command]]` functions
 - Named input actions over keyboard, mouse and gamepads.
 - Dear ImGui for Editor and Debug UI (No real game UI system yet)
-- An editor with a file browser, an entity definition editor and a map editor.
-  The map editor places entity definitions, selects, moves, turns, scales,
-  duplicates and deletes them, changes their exposed fields, and saves with undo
-  and redo
+- An editor that builds and runs games, with a file browser and editors for
+  entity definitions, maps and materials:
+  - The map editor places entity definitions, selects, moves, turns, scales,
+    duplicates and deletes them, changes their exposed fields, and saves with
+    undo and redo
+  - The material editor edits a material's parameters, with the values it
+    inherits from its parent, and previews it on a sphere, cube, plane or any
+    model
 
 ## Requirements
 
@@ -31,7 +44,7 @@ Made for my game engine specialization course. So far it has:
 - Python 3.10 or newer on the PATH, for the codegen tool
 - Optional: the Vulkan validation layers, for validation in debug builds
 
-Everything else (SDL3, volk, VMA, Slang, glm, stb, yyjson, ImGui,
+Everything else (SDL3, volk, VMA, Slang, glm, stb, yyjson, ImGui, Im3d,
 cgltf) is fetched and built by xmake the first time you build, so that
 takes a while. The first build also sets up a Python environment in
 `build/.codegen/` with the codegen's pinned packages, so it needs internet
@@ -48,6 +61,9 @@ Tested on Linux and Windows.
   with `xmake new-app <Name>`.
 - `Tools/codegen/` is the Python tool that generates reflection code at build
   time.
+- `Tools/imhex/demo.hexpat` is an [ImHex](https://imhex.werwolv.net) pattern
+  that shows how a `.demo` file is laid out.
+- `Meta/` holds the logo.
 
 ## Building
 
@@ -65,11 +81,16 @@ Shaders are compiled at startup. The engine's shaders come from `Engine/shaders/
 and an app's own from its `shaders/` folder, both copied next to the app's
 binary on every build along with its `assets/`.
 
-Engine assets like fonts and the icons are copied to each apps output folder.
+Engine files like fonts, the icons and the logo are copied to each app's output
+folder.
+
+Debug builds read the engine's and the app's files from their source folders
+instead, named in `.strafe-sources.json` next to the binary, so edits to them
+hot reload. Release builds use the copies.
 
 ## For Teachers!
 
-Each week's assessment is pushed with a tag, `week-1` to `week-6`, so the
+Each week's assessment is pushed with a tag, `week-1` to `week-7`, so the
 releases page lets you download the version of the repo where that assessment is
 completed.
 

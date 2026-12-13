@@ -7,6 +7,9 @@
 #include "strafe/gfx/command_list.h"
 #include "strafe/gfx/framering.h"
 #include "strafe/gfx/vk_check.h"
+#include "resources/importers/image_importer.h"
+#include "strafe/core/utils.h"
+#include "strafe/ui/image.h"
 #include "strafe/ui/theme.h"
 #include "ui/mouse_lock.h"
 #include "ui/view_textures.h"
@@ -15,7 +18,14 @@
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_vulkan.h>
 
+#include <cstddef>
 #include <cstdint>
+#include <fstream>
+#include <iterator>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -95,7 +105,69 @@ void freeViewTextures() {
   textures = {};
 }
 
+struct EngineImage {
+  Image image;
+  VkDescriptorSet set = VK_NULL_HANDLE;
+};
+
+// Images from the engine's folder by path, failed ones included so they're
+// only tried once.
+std::unordered_map<std::string, EngineImage> &engineImages() {
+  static std::unordered_map<std::string, EngineImage> images;
+  return images;
+}
+
+std::optional<EngineImage> loadEngineImage(const std::string &relative_path) {
+  const std::string path = utils::engineRoot() + relative_path;
+  std::ifstream file(path, std::ios::binary);
+  if (!file) {
+    log::error("Can't read the image {}", path);
+    return std::nullopt;
+  }
+  const std::vector<char> bytes{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+  const std::optional<renderer::TextureData> data =
+      resources::importImage(std::as_bytes(std::span(bytes)), relative_path);
+  if (!data) {
+    return std::nullopt;
+  }
+  // Linear, so ImGui gets the file's bytes as they are. It draws in the same
+  // space as its own colors and the font atlas, which it treats as plain values.
+  renderer::Renderer &renderer = *viewTextures().renderer;
+  const std::optional<renderer::TextureId> texture = renderer.createTexture(*data, renderer::ColorSpace::Linear);
+  if (!texture) {
+    return std::nullopt;
+  }
+  const VkDescriptorSet set =
+      ImGui_ImplVulkan_AddTexture(renderer.textureView(*texture), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+  return EngineImage{
+      .image =
+          {.texture = reinterpret_cast<ImTextureID>(set),
+           .size = {static_cast<float>(data->width), static_cast<float>(data->height)}},
+      .set = set,
+  };
+}
+
+// With the GPU idle, before the backend goes. The renderer frees the textures.
+void freeEngineImages() {
+  for (const auto &[path, image] : engineImages()) {
+    if (image.set != VK_NULL_HANDLE) {
+      ImGui_ImplVulkan_RemoveTexture(image.set);
+    }
+  }
+  engineImages().clear();
+}
+
 } // namespace
+
+Image engineImage(std::string_view relative_path) {
+  std::unordered_map<std::string, EngineImage> &images = engineImages();
+  const std::string key(relative_path);
+  auto found = images.find(key);
+  if (found == images.end()) {
+    found = images.emplace(key, loadEngineImage(key).value_or(EngineImage{})).first;
+  }
+  return found->second.image;
+}
 
 namespace detail {
 
@@ -239,6 +311,7 @@ void renderImguiWindows() {
 void shutdownImgui() {
   detail::releaseMouseLock();
   freeViewTextures();
+  freeEngineImages();
   ImGui_ImplVulkan_Shutdown();
   ImGui_ImplSDL3_Shutdown();
   ImGui::DestroyContext();
