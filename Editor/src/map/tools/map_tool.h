@@ -1,6 +1,8 @@
 #pragma once
 
 #include "strafe/core/types/ray.h"
+#include "strafe/core/types/vec2.h"
+#include "strafe/renderer/camera.h"
 
 namespace strafe::editor {
 
@@ -9,12 +11,19 @@ struct Project;
 
 // The viewport as tools see it this frame.
 struct ViewportInput {
+  renderer::Camera camera;
+  // In pixels.
+  Vec2 view_size;
+  // In pixels from the view's top left.
+  Vec2 cursor;
   // Through the cursor.
   Ray ray;
   // The cursor is over the viewport, and the camera isn't flying.
   bool hovered = false;
   // The left button was pressed in the viewport this frame.
   bool clicked = false;
+  // The left button is held, after a press in the viewport.
+  bool held = false;
 };
 
 // One of the map view's tools, picked from its toolbar. The active tool

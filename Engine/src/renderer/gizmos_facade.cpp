@@ -10,6 +10,8 @@
 #include <im3d.h>
 
 #include <cmath>
+#include <cstddef>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -116,6 +118,20 @@ void Gizmos::line(Vec3 from, Vec3 to, const GizmoStyle &style) {
   Im3d::BeginLines();
   Im3d::Vertex(renderer::toIm3d(from));
   Im3d::Vertex(renderer::toIm3d(to));
+  Im3d::End();
+}
+
+void Gizmos::polygon(std::span<const Vec3> corners, const GizmoStyle &style) {
+  if (!shown() || corners.size() < 3) {
+    return;
+  }
+  const Styled styled(style);
+  Im3d::BeginTriangles();
+  for (size_t corner = 1; corner + 1 < corners.size(); ++corner) {
+    Im3d::Vertex(renderer::toIm3d(corners[0]));
+    Im3d::Vertex(renderer::toIm3d(corners[corner]));
+    Im3d::Vertex(renderer::toIm3d(corners[corner + 1]));
+  }
   Im3d::End();
 }
 

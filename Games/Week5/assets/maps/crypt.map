@@ -2,79 +2,934 @@
   "name": "The Crypt",
   "brushes": [
     {
-      "min": [-5.0, -0.5, -30.0],
-      "max": [5.0, 0.0, 6.0],
-      "material": "assets/materials/brushes/crypt_floor.material"
+      "vertices": [
+        [-5.0, -0.5, -30.0],
+        [5.0, -0.5, -30.0],
+        [-5.0, 0.0, -30.0],
+        [5.0, 0.0, -30.0],
+        [-5.0, -0.5, 6.0],
+        [5.0, -0.5, 6.0],
+        [-5.0, 0.0, 6.0],
+        [5.0, 0.0, 6.0]
+      ],
+      "faces": [
+        {
+          "vertices": [1, 3, 7, 5],
+          "material": "assets/materials/brushes/crypt_floor.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 4, 6, 2],
+          "material": "assets/materials/brushes/crypt_floor.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [2, 6, 7, 3],
+          "material": "assets/materials/brushes/crypt_floor.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 1, 5, 4],
+          "material": "assets/materials/brushes/crypt_floor.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [4, 5, 7, 6],
+          "material": "assets/materials/brushes/crypt_floor.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 2, 3, 1],
+          "material": "assets/materials/brushes/crypt_floor.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        }
+      ]
     },
     {
-      "min": [-6.0, 4.5, -31.0],
-      "max": [6.0, 5.0, 7.0],
-      "material": "assets/materials/brushes/metal.material"
+      "vertices": [
+        [-6.0, 4.5, -31.0],
+        [6.0, 4.5, -31.0],
+        [-6.0, 5.0, -31.0],
+        [6.0, 5.0, -31.0],
+        [-6.0, 4.5, 7.0],
+        [6.0, 4.5, 7.0],
+        [-6.0, 5.0, 7.0],
+        [6.0, 5.0, 7.0]
+      ],
+      "faces": [
+        {
+          "vertices": [1, 3, 7, 5],
+          "material": "assets/materials/brushes/metal.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 4, 6, 2],
+          "material": "assets/materials/brushes/metal.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [2, 6, 7, 3],
+          "material": "assets/materials/brushes/metal.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 1, 5, 4],
+          "material": "assets/materials/brushes/metal.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [4, 5, 7, 6],
+          "material": "assets/materials/brushes/metal.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 2, 3, 1],
+          "material": "assets/materials/brushes/metal.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        }
+      ]
     },
     {
-      "min": [-6.0, 0.0, -31.0],
-      "max": [-5.0, 4.5, 7.0],
-      "material": "assets/materials/brushes/green_brick.material"
+      "vertices": [
+        [-6.0, 0.0, -31.0],
+        [-5.0, 0.0, -31.0],
+        [-6.0, 4.5, -31.0],
+        [-5.0, 4.5, -31.0],
+        [-6.0, 0.0, 7.0],
+        [-5.0, 0.0, 7.0],
+        [-6.0, 4.5, 7.0],
+        [-5.0, 4.5, 7.0]
+      ],
+      "faces": [
+        {
+          "vertices": [1, 3, 7, 5],
+          "material": "assets/materials/brushes/green_brick.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [4.0, 4.0]
+        },
+        {
+          "vertices": [0, 4, 6, 2],
+          "material": "assets/materials/brushes/green_brick.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [4.0, 4.0]
+        },
+        {
+          "vertices": [2, 6, 7, 3],
+          "material": "assets/materials/brushes/green_brick.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [0.0, 0.0],
+          "scale": [4.0, 4.0]
+        },
+        {
+          "vertices": [0, 1, 5, 4],
+          "material": "assets/materials/brushes/green_brick.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [0.0, 0.0],
+          "scale": [4.0, 4.0]
+        },
+        {
+          "vertices": [4, 5, 7, 6],
+          "material": "assets/materials/brushes/green_brick.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [4.0, 4.0]
+        },
+        {
+          "vertices": [0, 2, 3, 1],
+          "material": "assets/materials/brushes/green_brick.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [4.0, 4.0]
+        }
+      ]
     },
     {
-      "min": [5.0, 0.0, -31.0],
-      "max": [6.0, 4.5, 7.0],
-      "material": "assets/materials/brushes/green_brick.material"
+      "vertices": [
+        [5.0, 0.0, -31.0],
+        [6.0, 0.0, -31.0],
+        [5.0, 4.5, -31.0],
+        [6.0, 4.5, -31.0],
+        [5.0, 0.0, 7.0],
+        [6.0, 0.0, 7.0],
+        [5.0, 4.5, 7.0],
+        [6.0, 4.5, 7.0]
+      ],
+      "faces": [
+        {
+          "vertices": [1, 3, 7, 5],
+          "material": "assets/materials/brushes/green_brick.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [4.0, 4.0]
+        },
+        {
+          "vertices": [0, 4, 6, 2],
+          "material": "assets/materials/brushes/green_brick.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [4.0, 4.0]
+        },
+        {
+          "vertices": [2, 6, 7, 3],
+          "material": "assets/materials/brushes/green_brick.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [0.0, 0.0],
+          "scale": [4.0, 4.0]
+        },
+        {
+          "vertices": [0, 1, 5, 4],
+          "material": "assets/materials/brushes/green_brick.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [0.0, 0.0],
+          "scale": [4.0, 4.0]
+        },
+        {
+          "vertices": [4, 5, 7, 6],
+          "material": "assets/materials/brushes/green_brick.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [4.0, 4.0]
+        },
+        {
+          "vertices": [0, 2, 3, 1],
+          "material": "assets/materials/brushes/green_brick.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [4.0, 4.0]
+        }
+      ]
     },
     {
-      "min": [-5.0, 0.0, -31.0],
-      "max": [5.0, 4.5, -30.0],
-      "material": "assets/materials/brushes/green_brick.material"
+      "vertices": [
+        [-5.0, 0.0, -31.0],
+        [5.0, 0.0, -31.0],
+        [-5.0, 4.5, -31.0],
+        [5.0, 4.5, -31.0],
+        [-5.0, 0.0, -30.0],
+        [5.0, 0.0, -30.0],
+        [-5.0, 4.5, -30.0],
+        [5.0, 4.5, -30.0]
+      ],
+      "faces": [
+        {
+          "vertices": [1, 3, 7, 5],
+          "material": "assets/materials/brushes/green_brick.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [4.0, 4.0]
+        },
+        {
+          "vertices": [0, 4, 6, 2],
+          "material": "assets/materials/brushes/green_brick.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [4.0, 4.0]
+        },
+        {
+          "vertices": [2, 6, 7, 3],
+          "material": "assets/materials/brushes/green_brick.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [0.0, 0.0],
+          "scale": [4.0, 4.0]
+        },
+        {
+          "vertices": [0, 1, 5, 4],
+          "material": "assets/materials/brushes/green_brick.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [0.0, 0.0],
+          "scale": [4.0, 4.0]
+        },
+        {
+          "vertices": [4, 5, 7, 6],
+          "material": "assets/materials/brushes/green_brick.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [4.0, 4.0]
+        },
+        {
+          "vertices": [0, 2, 3, 1],
+          "material": "assets/materials/brushes/green_brick.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [4.0, 4.0]
+        }
+      ]
     },
     {
-      "min": [-5.0, 0.0, 6.0],
-      "max": [5.0, 4.5, 7.0],
-      "material": "assets/materials/brushes/green_brick.material"
+      "vertices": [
+        [-5.0, 0.0, 6.0],
+        [5.0, 0.0, 6.0],
+        [-5.0, 4.5, 6.0],
+        [5.0, 4.5, 6.0],
+        [-5.0, 0.0, 7.0],
+        [5.0, 0.0, 7.0],
+        [-5.0, 4.5, 7.0],
+        [5.0, 4.5, 7.0]
+      ],
+      "faces": [
+        {
+          "vertices": [1, 3, 7, 5],
+          "material": "assets/materials/brushes/green_brick.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [4.0, 4.0]
+        },
+        {
+          "vertices": [0, 4, 6, 2],
+          "material": "assets/materials/brushes/green_brick.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [4.0, 4.0]
+        },
+        {
+          "vertices": [2, 6, 7, 3],
+          "material": "assets/materials/brushes/green_brick.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [0.0, 0.0],
+          "scale": [4.0, 4.0]
+        },
+        {
+          "vertices": [0, 1, 5, 4],
+          "material": "assets/materials/brushes/green_brick.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [0.0, 0.0],
+          "scale": [4.0, 4.0]
+        },
+        {
+          "vertices": [4, 5, 7, 6],
+          "material": "assets/materials/brushes/green_brick.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [4.0, 4.0]
+        },
+        {
+          "vertices": [0, 2, 3, 1],
+          "material": "assets/materials/brushes/green_brick.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [4.0, 4.0]
+        }
+      ]
     },
     {
-      "min": [-4.5, 0.0, -0.5],
-      "max": [-3.5, 4.5, 0.5],
-      "material": "assets/materials/brushes/pillar.material"
+      "vertices": [
+        [-4.5, 0.0, -0.5],
+        [-3.5, 0.0, -0.5],
+        [-4.5, 4.5, -0.5],
+        [-3.5, 4.5, -0.5],
+        [-4.5, 0.0, 0.5],
+        [-3.5, 0.0, 0.5],
+        [-4.5, 4.5, 0.5],
+        [-3.5, 4.5, 0.5]
+      ],
+      "faces": [
+        {
+          "vertices": [1, 3, 7, 5],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 4, 6, 2],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [2, 6, 7, 3],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 1, 5, 4],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [4, 5, 7, 6],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 2, 3, 1],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        }
+      ]
     },
     {
-      "min": [3.5, 0.0, -0.5],
-      "max": [4.5, 4.5, 0.5],
-      "material": "assets/materials/brushes/pillar.material"
+      "vertices": [
+        [3.5, 0.0, -0.5],
+        [4.5, 0.0, -0.5],
+        [3.5, 4.5, -0.5],
+        [4.5, 4.5, -0.5],
+        [3.5, 0.0, 0.5],
+        [4.5, 0.0, 0.5],
+        [3.5, 4.5, 0.5],
+        [4.5, 4.5, 0.5]
+      ],
+      "faces": [
+        {
+          "vertices": [1, 3, 7, 5],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 4, 6, 2],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [2, 6, 7, 3],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 1, 5, 4],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [4, 5, 7, 6],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 2, 3, 1],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        }
+      ]
     },
     {
-      "min": [-4.5, 0.0, -8.5],
-      "max": [-3.5, 4.5, -7.5],
-      "material": "assets/materials/brushes/pillar.material"
+      "vertices": [
+        [-4.5, 0.0, -8.5],
+        [-3.5, 0.0, -8.5],
+        [-4.5, 4.5, -8.5],
+        [-3.5, 4.5, -8.5],
+        [-4.5, 0.0, -7.5],
+        [-3.5, 0.0, -7.5],
+        [-4.5, 4.5, -7.5],
+        [-3.5, 4.5, -7.5]
+      ],
+      "faces": [
+        {
+          "vertices": [1, 3, 7, 5],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 4, 6, 2],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [2, 6, 7, 3],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 1, 5, 4],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [4, 5, 7, 6],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 2, 3, 1],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        }
+      ]
     },
     {
-      "min": [3.5, 0.0, -8.5],
-      "max": [4.5, 4.5, -7.5],
-      "material": "assets/materials/brushes/pillar.material"
+      "vertices": [
+        [3.5, 0.0, -8.5],
+        [4.5, 0.0, -8.5],
+        [3.5, 4.5, -8.5],
+        [4.5, 4.5, -8.5],
+        [3.5, 0.0, -7.5],
+        [4.5, 0.0, -7.5],
+        [3.5, 4.5, -7.5],
+        [4.5, 4.5, -7.5]
+      ],
+      "faces": [
+        {
+          "vertices": [1, 3, 7, 5],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 4, 6, 2],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [2, 6, 7, 3],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 1, 5, 4],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [4, 5, 7, 6],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 2, 3, 1],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        }
+      ]
     },
     {
-      "min": [-4.5, 0.0, -16.5],
-      "max": [-3.5, 4.5, -15.5],
-      "material": "assets/materials/brushes/pillar.material"
+      "vertices": [
+        [-4.5, 0.0, -16.5],
+        [-3.5, 0.0, -16.5],
+        [-4.5, 4.5, -16.5],
+        [-3.5, 4.5, -16.5],
+        [-4.5, 0.0, -15.5],
+        [-3.5, 0.0, -15.5],
+        [-4.5, 4.5, -15.5],
+        [-3.5, 4.5, -15.5]
+      ],
+      "faces": [
+        {
+          "vertices": [1, 3, 7, 5],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 4, 6, 2],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [2, 6, 7, 3],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 1, 5, 4],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [4, 5, 7, 6],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 2, 3, 1],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        }
+      ]
     },
     {
-      "min": [3.5, 0.0, -16.5],
-      "max": [4.5, 4.5, -15.5],
-      "material": "assets/materials/brushes/pillar.material"
+      "vertices": [
+        [3.5, 0.0, -16.5],
+        [4.5, 0.0, -16.5],
+        [3.5, 4.5, -16.5],
+        [4.5, 4.5, -16.5],
+        [3.5, 0.0, -15.5],
+        [4.5, 0.0, -15.5],
+        [3.5, 4.5, -15.5],
+        [4.5, 4.5, -15.5]
+      ],
+      "faces": [
+        {
+          "vertices": [1, 3, 7, 5],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 4, 6, 2],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [2, 6, 7, 3],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 1, 5, 4],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [4, 5, 7, 6],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 2, 3, 1],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        }
+      ]
     },
     {
-      "min": [-4.5, 0.0, -24.5],
-      "max": [-3.5, 4.5, -23.5],
-      "material": "assets/materials/brushes/pillar.material"
+      "vertices": [
+        [-4.5, 0.0, -24.5],
+        [-3.5, 0.0, -24.5],
+        [-4.5, 4.5, -24.5],
+        [-3.5, 4.5, -24.5],
+        [-4.5, 0.0, -23.5],
+        [-3.5, 0.0, -23.5],
+        [-4.5, 4.5, -23.5],
+        [-3.5, 4.5, -23.5]
+      ],
+      "faces": [
+        {
+          "vertices": [1, 3, 7, 5],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 4, 6, 2],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [2, 6, 7, 3],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 1, 5, 4],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [4, 5, 7, 6],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 2, 3, 1],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        }
+      ]
     },
     {
-      "min": [2.23, 0.0, -24.5],
-      "max": [4.36, 3.67, -22.48],
-      "material": "assets/materials/brushes/pillar.material"
+      "vertices": [
+        [2.23, 0.0, -24.5],
+        [4.36, 0.0, -24.5],
+        [2.23, 3.67, -24.5],
+        [4.36, 3.67, -24.5],
+        [2.23, 0.0, -22.48],
+        [4.36, 0.0, -22.48],
+        [2.23, 3.67, -22.48],
+        [4.36, 3.67, -22.48]
+      ],
+      "faces": [
+        {
+          "vertices": [1, 3, 7, 5],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 4, 6, 2],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [2, 6, 7, 3],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 1, 5, 4],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [4, 5, 7, 6],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 2, 3, 1],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        }
+      ]
     },
     {
-      "min": [-5.0, 0.0, -30.0],
-      "max": [5.0, 0.5, -26.0],
-      "material": "assets/materials/brushes/pillar.material"
+      "vertices": [
+        [-5.0, 0.0, -30.0],
+        [5.0, 0.0, -30.0],
+        [-5.0, 0.5, -30.0],
+        [5.0, 0.5, -30.0],
+        [-5.0, 0.0, -26.0],
+        [5.0, 0.0, -26.0],
+        [-5.0, 0.5, -26.0],
+        [5.0, 0.5, -26.0]
+      ],
+      "faces": [
+        {
+          "vertices": [1, 3, 7, 5],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 4, 6, 2],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [2, 6, 7, 3],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 1, 5, 4],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [4, 5, 7, 6],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [0, 2, 3, 1],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.0, 0.0],
+          "scale": [2.0, 2.0]
+        }
+      ]
     }
   ],
   "entities": [

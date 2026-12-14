@@ -3,6 +3,7 @@
 #include "strafe/core/file_watcher.h"
 #include "strafe/core/json_value.h"
 #include "strafe/ecs/registry.h"
+#include "strafe/world/brush_meshes.h"
 #include "strafe/world/map.h"
 #include "strafe/world/save_file.h"
 
@@ -124,6 +125,8 @@ private:
   // Brings the entities up to date with loaded, the map as its files are
   // now, keeping what the game did.
   Changes update(Loaded loaded);
+  // Replaces the map, and builds its brushes' meshes.
+  void setMap(Map map);
   void writeSave(const std::string &name);
   // True when the world was replaced.
   bool readSave(const std::string &name);
@@ -135,6 +138,7 @@ private:
   FileWatcher *watcher_ = nullptr;
   ecs::Registry entities_;
   Map map_;
+  BrushMeshes brush_meshes_;
   std::vector<Placement> placements_;
   std::vector<WatchId> watches_;
   std::optional<std::string> requested_;

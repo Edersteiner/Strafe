@@ -118,11 +118,18 @@ bool loadMap(
     member.unknownName("a field of a map", key, kFields);
     return false;
   });
+  bool brushes_ok = true;
+  for (size_t index = 0; index < map.brushes.size(); ++index) {
+    if (const std::optional<std::string> error = brushError(map.brushes[index])) {
+      log::error("{}: brush {} {}", path, index + 1, *error);
+      brushes_ok = false;
+    }
+  }
   definitions.clear();
   for (const auto &[definition, loaded] : cache) {
     definitions.push_back(definition);
   }
-  return ok;
+  return ok && brushes_ok;
 }
 
 } // namespace strafe::world

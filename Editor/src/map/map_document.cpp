@@ -3,6 +3,7 @@
 #include "strafe/core/json.h"
 #include "strafe/resources.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <format>
 #include <iterator>
@@ -45,13 +46,56 @@ void setOverrides(Placement &placement, std::string_view component, json::Value 
 }
 
 std::string brushLabel(const world::Brush &brush, size_t index) {
-  const std::string material = std::filesystem::path(Resources::path(brush.material)).stem().string();
+  const MaterialHandle first = brush.faces.empty() ? MaterialHandle{} : brush.faces.front().material;
+  const std::string material = std::filesystem::path(Resources::path(first)).stem().string();
   return material.empty() ? std::format("Brush {}", index + 1) : std::format("Brush {} ({})", index + 1, material);
 }
 
 bool contains(const MapDocument &document, MapItem item) {
   const size_t count = item.kind == MapItem::Kind::Brush ? document.brushes.size() : document.entities.size();
   return item.index < count;
+}
+
+BrushPart facePart(const world::Brush &brush, size_t brush_index, size_t face) {
+  BrushPart part{.kind = BrushPart::Kind::Face, .brush = brush_index, .vertices = brush.faces[face].vertices};
+  std::ranges::sort(part.vertices);
+  return part;
+}
+
+std::optional<size_t> faceOf(const world::Brush &brush, const BrushPart &part) {
+  for (size_t index = 0; index < brush.faces.size(); ++index) {
+    std::vector<uint32_t> corners = brush.faces[index].vertices;
+    std::ranges::sort(corners);
+    if (corners == part.vertices) {
+      return index;
+    }
+  }
+  return std::nullopt;
+}
+
+bool contains(const MapDocument &document, const BrushPart &part) {
+  if (part.brush >= document.brushes.size()) {
+    return false;
+  }
+  const world::Brush &brush = document.brushes[part.brush];
+  switch (part.kind) {
+  case BrushPart::Kind::Face:
+    return faceOf(brush, part).has_value();
+  case BrushPart::Kind::Edge:
+    return part.vertices.size() == 2 && std::ranges::any_of(brush.faces, [&](const world::BrushFace &face) {
+             for (size_t corner = 0; corner < face.vertices.size(); ++corner) {
+               const uint32_t a = face.vertices[corner];
+               const uint32_t b = face.vertices[(corner + 1) % face.vertices.size()];
+               if (std::min(a, b) == part.vertices[0] && std::max(a, b) == part.vertices[1]) {
+                 return true;
+               }
+             }
+             return false;
+           });
+  case BrushPart::Kind::Vertex:
+    return part.vertices.size() == 1 && part.vertices[0] < brush.vertices.size();
+  }
+  return false;
 }
 
 void remove(MapDocument &document, MapItem item) {

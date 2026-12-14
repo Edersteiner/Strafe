@@ -53,12 +53,15 @@ void MapScene::rebuild(const MapDocument &document, DefinitionCache &definitions
 }
 
 void MapScene::draw(const MapDocument &document) {
-  const renderer::MeshId cube = Renderer::primitive(renderer::Primitive::Cube);
-  for (const world::Brush &brush : document.brushes) {
-    const renderer::MaterialId material = Resources::get(brush.material);
-    if (material.valid()) {
-      Renderer::draw({.mesh = cube, .material = material, .transform = brush.transform().toMatrix()});
+  brushes_.resize(document.brushes.size());
+  for (size_t index = 0; index < brushes_.size(); ++index) {
+    BuiltBrush &built = brushes_[index];
+    const world::Brush &brush = document.brushes[index];
+    if (built.brush != brush) {
+      built.brush = brush;
+      built.meshes.build({&brush, 1});
     }
+    built.meshes.draw();
   }
   // The engine's render systems, the same ones the game runs.
   Engine::systems().run(ecs::Stage::Render, entities_, ImGui::GetIO().DeltaTime);

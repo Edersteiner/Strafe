@@ -1,7 +1,6 @@
 {
-  "parent": "assets/materials/brush.material",
+  "parent": "assets/materials/model.material",
   "params": {
-    "albedo": "assets/textures/crate4.png",
-    "size": [1.5, 1.5]
+    "albedo": "assets/textures/crate4.png"
   }
 }

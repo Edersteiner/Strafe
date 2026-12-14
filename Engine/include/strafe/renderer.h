@@ -34,9 +34,12 @@ class Renderer {
 public:
   Renderer() = delete;
 
-  // Uploads the mesh once. The returned id stays valid until shutdown.
+  // Uploads the mesh once. The returned id stays valid until destroyMesh or
+  // shutdown.
   static std::optional<renderer::MeshId>
   createMesh(std::span<const renderer::Vertex> vertices, std::span<const uint32_t> indices);
+  // Frees it once no frame in flight draws it. Primitives can't be destroyed.
+  static void destroyMesh(renderer::MeshId mesh);
   static renderer::MeshId primitive(renderer::Primitive primitive);
   // The box around the mesh's vertices. Nothing for an invalid mesh.
   static std::optional<renderer::MeshBounds> meshBounds(renderer::MeshId mesh);

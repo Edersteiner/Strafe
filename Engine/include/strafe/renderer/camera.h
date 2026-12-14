@@ -7,6 +7,7 @@
 #include "strafe/core/types/vec2.h"
 #include "strafe/core/types/vec3.h"
 
+#include <optional>
 #include <variant>
 
 namespace strafe::renderer {
@@ -43,6 +44,9 @@ Mat4 projectionMatrix(const Projection &projection, float aspect);
 // The ray through a pixel of a view the camera renders, from the top left,
 // such as the one under the cursor.
 Ray pixelRay(const Camera &camera, Vec2 view_size, Vec2 pixel);
+// The pixel a point shows at in such a view, from the top left. Empty for a
+// point level with or behind a perspective camera.
+std::optional<Vec2> worldToPixel(const Camera &camera, Vec2 view_size, Vec3 point);
 
 // Both projections map the near plane to depth 1 and the far plane to depth 0
 // (reverse-Z), and flip Y into Vulkan's Y-down clip space.

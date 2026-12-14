@@ -12,6 +12,7 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace strafe::editor {
 
@@ -22,6 +23,8 @@ struct MapSettings {
   // The grid's cell size, which moves and new brushes snap to.
   float grid_size = 1.0f;
   HandleMode handle_mode = HandleMode::Translate;
+  // Textures move, turn and stretch with the brushes their faces are on.
+  bool texture_lock = true;
 };
 
 // What the map view's panels and tools edit and read: the document with its
@@ -48,10 +51,31 @@ public:
   bool changedOnDisk() const { return disk_version_.has_value(); }
   void resolveDiskChange(DiskChoice choice);
 
-  const std::optional<MapItem> &selection() const { return selection_; }
-  void select(std::optional<MapItem> item) { selection_ = item; }
+  // Whole brushes and entities. Empty while parts of brushes are selected.
+  const std::vector<MapItem> &selection() const { return items_; }
+  bool isSelected(MapItem item) const;
+  // Selects only item, or nothing.
+  void select(std::optional<MapItem> item);
+  // Adds item to the whole items selected, or takes it away when it's
+  // already one of them.
+  void toggle(MapItem item);
+  // Faces, edges and vertices of brushes, which the handles reshape
+  // together. Empty while whole items are selected.
+  const std::vector<BrushPart> &selectedParts() const { return parts_; }
+  // Selects only part, or adds it to the parts selected, or takes it away
+  // when it's already one of them.
+  void selectPart(BrushPart part, bool toggle);
+  void selectParts(std::vector<BrushPart> parts);
+  // Steps out: from parts to the brushes they're on, and from whole items to
+  // nothing.
+  void selectLess();
+  // A whole brush selected or one with parts selected, whose parts a click
+  // picks.
+  bool isOpen(size_t brush) const;
+  // Removes the whole items selected.
   void removeSelected();
-  // Adds a copy of the selection in the same place, and selects it.
+  // Adds a copy of each whole item selected in the same place, and selects
+  // the copies.
   void duplicateSelected();
   // Around a brush, or an entity's mesh or marker. Empty for an entity
   // without a Transform.
@@ -98,7 +122,11 @@ private:
   // The file's version after another program changed it, while the document
   // had unsaved changes, until Reload or Keep Mine.
   std::optional<MapDocument> disk_version_;
-  std::optional<MapItem> selection_;
+  // Drops what's selected that the document doesn't have any more.
+  void pruneSelection();
+
+  std::vector<MapItem> items_;
+  std::vector<BrushPart> parts_;
 
   DefinitionCache definitions_;
   MapScene scene_;

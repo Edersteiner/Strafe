@@ -18,6 +18,8 @@ Renderer::createMesh(std::span<const renderer::Vertex> vertices, std::span<const
   return instance().createMesh(vertices, indices);
 }
 
+void Renderer::destroyMesh(renderer::MeshId mesh) { instance().destroyMesh(mesh); }
+
 renderer::MeshId Renderer::primitive(renderer::Primitive primitive) { return instance().primitive(primitive); }
 
 std::optional<renderer::MeshBounds> Renderer::meshBounds(renderer::MeshId mesh) { return instance().meshBounds(mesh); }

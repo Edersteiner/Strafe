@@ -42,10 +42,11 @@ Vec3 restingPosition(const SurfaceHit &hit, const Transform &own, const Oriented
     reach += Vec3(std::abs(side.x), std::abs(side.y), std::abs(side.z));
   }
   const Vec3 center_offset = box.transform.position - own.position;
+  const Vec3 normal = mainAxis(hit.normal);
   const Vec3 along{snapped(hit.point.x, grid), snapped(hit.point.y, grid), snapped(hit.point.z, grid)};
-  const Vec3 against = hit.point + (hit.normal * reach) - center_offset;
-  // One on the normal's axis and zero on the others, since it's along one.
-  const Vec3 across = hit.normal * hit.normal;
+  const Vec3 against = hit.point + (normal * reach) - center_offset;
+  // One on the normal's axis and zero on the others.
+  const Vec3 across = normal * normal;
   return (along * (Vec3(1.0f) - across)) + (against * across);
 }
 

@@ -1,10 +1,12 @@
 #include "strafe/renderer/camera.h"
 
 #include "core/glm_interop.h"
+#include "strafe/core/types/quat.h"
 
 #include <glm/gtc/matrix_transform.hpp>
 
 #include <cmath>
+#include <optional>
 #include <type_traits>
 #include <variant>
 
@@ -58,6 +60,23 @@ Ray pixelRay(const Camera &camera, Vec2 view_size, Vec2 pixel) {
   const float tan_half = std::tan(std::get<Perspective>(camera.projection).fov_y * 0.5f);
   const Vec3 direction(x * tan_half * aspect, y * tan_half, -1.0f);
   return {.origin = camera.transform.position, .direction = normalize(rotation * direction)};
+}
+
+std::optional<Vec2> worldToPixel(const Camera &camera, Vec2 view_size, Vec3 point) {
+  const float aspect = view_size.y > 0.0f ? view_size.x / view_size.y : 1.0f;
+  const Vec3 local = inverse(camera.transform.rotation) * (point - camera.transform.position);
+  Vec2 clip;
+  if (const auto *ortho = std::get_if<Orthographic>(&camera.projection)) {
+    const float half_height = ortho->height * 0.5f;
+    clip = {local.x / (half_height * aspect), local.y / half_height};
+  } else {
+    if (local.z >= 0.0f) {
+      return std::nullopt;
+    }
+    const float tan_half = std::tan(std::get<Perspective>(camera.projection).fov_y * 0.5f);
+    clip = {local.x / (-local.z * tan_half * aspect), local.y / (-local.z * tan_half)};
+  }
+  return Vec2{(clip.x + 1.0f) * 0.5f * view_size.x, (1.0f - clip.y) * 0.5f * view_size.y};
 }
 
 } // namespace strafe::renderer

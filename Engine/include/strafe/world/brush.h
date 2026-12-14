@@ -1,0 +1,121 @@
+#pragma once
+
+#include "strafe/core/math.h"
+#include "strafe/renderer/mesh.h"
+// Has the Serializer for handles, which the generated JSON code needs.
+#include "strafe/resources.h" // IWYU pragma: keep
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <vector>
+
+namespace strafe::world {
+
+// One side of a brush, with its own material and the way its texture lies.
+struct [[reflect]] BrushFace {
+  // Its corners as indices into the brush's vertices, counterclockwise seen
+  // from outside.
+  std::vector<uint32_t> vertices;
+  MaterialHandle material;
+  // The world space direction the texture runs across.
+  Vec3 u{1.0f, 0.0f, 0.0f};
+  // The world space direction the texture runs down.
+  Vec3 v{0.0f, -1.0f, 0.0f};
+  // In repeats of the texture, across and down.
+  Vec2 offset;
+  // Metres of world one repeat of the texture covers, across and down.
+  Vec2 scale{1.0f};
+
+  bool operator==(const BrushFace &) const = default;
+};
+
+// A convex solid of the map's static geometry.
+struct [[reflect]] Brush {
+  std::vector<Vec3> vertices;
+  std::vector<BrushFace> faces;
+
+  bool operator==(const Brush &) const = default;
+};
+
+// The directions a face's texture runs along.
+struct TextureAxes {
+  Vec3 u;
+  Vec3 v;
+};
+
+struct BrushBounds {
+  Vec3 min;
+  Vec3 max;
+
+  Vec3 center() const { return (min + max) * 0.5f; }
+  Vec3 size() const { return max - min; }
+};
+
+// Where a ray enters a brush.
+struct BrushHit {
+  float distance = 0.0f;
+  size_t face = 0;
+};
+
+// Lined up with the world's axes, projected along the axis the face points
+// most along. Floors run along X and Z, and walls run down as the world goes
+// up, so textures stand upright.
+TextureAxes worldAxes(Vec3 normal);
+// In the face's own plane, so a sloped face doesn't stretch its texture.
+TextureAxes faceAxes(Vec3 normal);
+
+// An axis aligned box, each face mapped with worldAxes.
+Brush boxBrush(Vec3 min, Vec3 max, MaterialHandle material, Vec2 scale = Vec2(1.0f));
+
+// Outward and normalized. Zero for a face without area.
+Vec3 faceNormal(const Brush &brush, const BrushFace &face);
+// The average of its corners.
+Vec3 faceCenter(const Brush &brush, const BrushFace &face);
+BrushBounds bounds(const Brush &brush);
+Vec2 textureCoordinate(const BrushFace &face, Vec3 point);
+
+// Empty when the ray misses, or starts inside the brush.
+std::optional<BrushHit> intersect(const Brush &brush, const Ray &ray);
+
+// Turns, scales and moves the brush, mapping each point p to
+// transform.position + rotation * (scale * (p - pivot)). With texture_lock,
+// textures move with their faces. Without it they stay where the world puts
+// them, and faces that turn are mapped with worldAxes again.
+void transform(Brush &brush, Vec3 pivot, const Transform &transform, bool texture_lock);
+
+// A brush after transformVertices, and where its vertices went.
+struct Reshaped {
+  Brush brush;
+  // The index after of each vertex before. Vertices moved onto the same
+  // point become one.
+  std::vector<uint32_t> vertices;
+};
+
+// Moves the chosen vertices as transform() moves points, then rebuilds the
+// brush as the convex hull of all its vertices: a face that bends splits into
+// flat pieces, and faces that end up in one plane join. Each face takes its
+// material and mapping from the face it shares the most corners with, and
+// with texture_lock, a face whose corners all moved keeps its texture on it.
+// Vertices keep their order, so unmoved ones keep their indices.
+//
+// Empty when a vertex would stop being a corner, by ending up inside the
+// brush or on one of its edges or faces, or when the brush would be flat.
+std::optional<Reshaped> transformVertices(
+    const Brush &brush, std::span<const uint32_t> vertices, Vec3 pivot, const Transform &transform,
+    bool texture_lock);
+
+// Why the brush can't be drawn, or empty when it's fine: a face with fewer
+// than three corners or one out of range, a texture axis or scale of zero, or
+// a shape that isn't a closed convex solid.
+std::optional<std::string> brushError(const Brush &brush);
+
+// The face's triangles in world space, with its normal and texture
+// coordinates.
+void appendTriangles(const Brush &brush, const BrushFace &face, renderer::MeshData &mesh);
+
+} // namespace strafe::world
+
+#include "strafe/world/brush.gen.h"

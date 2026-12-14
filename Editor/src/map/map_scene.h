@@ -5,6 +5,7 @@
 #include "strafe/core/types/transform.h"
 #include "strafe/core/types/vec3.h"
 #include "strafe/ecs/registry.h"
+#include "strafe/world/brush_meshes.h"
 
 #include <cstddef>
 #include <optional>
@@ -30,7 +31,8 @@ public:
   // Spawns every placement again, after the document or a definition changed.
   void rebuild(const MapDocument &document, DefinitionCache &definitions, const Project &project);
 
-  // Draws the brushes and entities into this frame's views.
+  // Draws the brushes and entities into this frame's views. Builds meshes
+  // again for the brushes that changed since the last draw.
   void draw(const MapDocument &document);
 
   // Each takes a placement's index in the document. One the scene doesn't
@@ -58,7 +60,15 @@ private:
     return placement < placements_.size() ? &placements_[placement] : nullptr;
   }
 
+  // A brush as it was last drawn, with its meshes.
+  struct BuiltBrush {
+    world::Brush brush;
+    world::BrushMeshes meshes;
+  };
+
   ecs::Registry entities_;
+  // One per brush, in the document's order.
+  std::vector<BuiltBrush> brushes_;
   // One per placement, in the document's order.
   std::vector<Spawned> placements_;
 };

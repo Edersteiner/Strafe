@@ -2,7 +2,9 @@
 
 #include "core/project.h"
 #include "editor_app.h"
+#include "map/brush_gizmos.h"
 #include "map/map_inspector.h"
+#include "map/tools/brush_tool.h"
 #include "map/tools/entity_tool.h"
 #include "map/tools/select_tool.h"
 
@@ -17,6 +19,7 @@
 #include "strafe/ui/widgets/scene_view.h"
 #include "strafe/ui/widgets/text.h"
 #include "strafe/ui/widgets/tree.h"
+#include "strafe/world/brush.h"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -24,12 +27,14 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <filesystem>
 #include <format>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace strafe::editor {
 
@@ -38,6 +43,7 @@ namespace {
 constexpr Vec4 toVec4(ImVec4 color) { return {color.x, color.y, color.z, color.w}; }
 
 constexpr Vec4 kSelectedColor = toVec4(ui::color(ui::Color::Accent));
+
 // The box of an entity without a mesh, so it can be seen.
 constexpr Vec4 kMarkerColor{1.0f, 1.0f, 1.0f, 0.5f};
 
@@ -98,6 +104,7 @@ void lockBar(ImGuiAxis axis, float thickness) {
 MapView::MapView(EditorApp &app, std::string path)
     : app_(app), key_(keyOf(path)), context_(std::move(path)), view_id_{ImHashStr(key_.c_str())} {
   tools_.push_back(std::make_unique<SelectTool>());
+  tools_.push_back(std::make_unique<BrushTool>());
   tools_.push_back(std::make_unique<EntityTool>());
   tool_ = tools_.front().get();
   frameSelected();
@@ -110,22 +117,42 @@ void MapView::frameSelected() {
   if (document == nullptr) {
     return;
   }
-  if (const std::optional<MapItem> &selection = context_.selection()) {
-    if (const std::optional<OrientedBox> box = context_.boundsOf(*selection)) {
-      camera_.frame(box->transform.position, length(box->half_size * box->transform.scale));
+  // Whole items, or the brushes parts are on.
+  std::vector<MapItem> framed = context_.selection();
+  for (const BrushPart &part : context_.selectedParts()) {
+    framed.push_back({.kind = MapItem::Kind::Brush, .index = part.brush});
+  }
+  if (!framed.empty()) {
+    // Each one's box as a sphere, and a sphere around all of those.
+    std::vector<std::pair<Vec3, float>> spheres;
+    Vec3 center;
+    for (const MapItem item : framed) {
+      if (const std::optional<OrientedBox> box = context_.boundsOf(item)) {
+        spheres.emplace_back(box->transform.position, length(box->half_size * box->transform.scale));
+        center += box->transform.position;
+      }
     }
+    if (spheres.empty()) {
+      return;
+    }
+    center /= static_cast<float>(spheres.size());
+    float radius = 0.0f;
+    for (const auto &[position, size] : spheres) {
+      radius = std::max(radius, length(position - center) + size);
+    }
+    camera_.frame(center, radius);
     return;
   }
   if (document->brushes.empty()) {
     return;
   }
-  Vec3 min = document->brushes.front().min;
-  Vec3 max = document->brushes.front().max;
+  world::BrushBounds all = world::bounds(document->brushes.front());
   for (const world::Brush &brush : document->brushes) {
-    min = {std::min(min.x, brush.min.x), std::min(min.y, brush.min.y), std::min(min.z, brush.min.z)};
-    max = {std::max(max.x, brush.max.x), std::max(max.y, brush.max.y), std::max(max.z, brush.max.z)};
+    const world::BrushBounds box = world::bounds(brush);
+    all.min = {std::min(all.min.x, box.min.x), std::min(all.min.y, box.min.y), std::min(all.min.z, box.min.z)};
+    all.max = {std::max(all.max.x, box.max.x), std::max(all.max.y, box.max.y), std::max(all.max.z, box.max.z)};
   }
-  camera_.frame((min + max) * 0.5f, length(max - min) * 0.5f);
+  camera_.frame(all.center(), length(all.size()) * 0.5f);
 }
 
 void MapView::drawPanels(const ImGuiWindowClass &window_class) {
@@ -262,9 +289,13 @@ void MapView::drawViewport(const ImGuiWindowClass &window_class) {
     drawGizmos();
     tool_->updateViewport(
         context_, *project,
-        {.ray = renderer::pixelRay(camera, view_size, cursor),
+        {.camera = camera,
+         .view_size = view_size,
+         .cursor = cursor,
+         .ray = renderer::pixelRay(camera, view_size, cursor),
          .hovered = hovered && !flying,
-         .clicked = clicked && !flying});
+         .clicked = clicked && !flying,
+         .held = active && !flying && ImGui::IsMouseDown(ImGuiMouseButton_Left)});
   }
 
   // The fly camera has the keys while it flies.
@@ -302,10 +333,9 @@ void MapView::drawGizmos() const {
     return;
   }
   const MapScene &scene = context_.scene();
-  const std::optional<MapItem> &selection = context_.selection();
   for (size_t index = 0; index < document->entities.size(); ++index) {
     const MapItem item{.kind = MapItem::Kind::Entity, .index = index};
-    if (item == selection) {
+    if (context_.isSelected(item)) {
       continue;
     }
     // Entities without a mesh would be invisible without their box.
@@ -314,10 +344,21 @@ void MapView::drawGizmos() const {
       Gizmos::box(box->transform, box->half_size, {.color = kMarkerColor, .thickness = 1.5f});
     }
   }
-  if (selection) {
-    if (const std::optional<OrientedBox> box = context_.boundsOf(*selection)) {
-      Gizmos::box(box->transform, box->half_size, {.color = kSelectedColor, .thickness = 2.0f});
+  for (const MapItem item : context_.selection()) {
+    if (item.kind == MapItem::Kind::Entity) {
+      if (const std::optional<OrientedBox> box = context_.boundsOf(item)) {
+        Gizmos::box(box->transform, box->half_size, {.color = kSelectedColor, .thickness = 2.0f});
+      }
     }
+  }
+  // Brushes whose parts can be clicked, with their vertices as dots.
+  for (size_t index = 0; index < document->brushes.size(); ++index) {
+    if (context_.isOpen(index)) {
+      drawOpenBrush(document->brushes[index]);
+    }
+  }
+  for (const BrushPart &part : context_.selectedParts()) {
+    drawPart(document->brushes[part.brush], part, kSelectedPart);
   }
 }
 
@@ -333,23 +374,26 @@ void MapView::drawOutliner(const ImGuiWindowClass &window_class) {
   }
   const MapDocument &document = *context_.document();
   const MapScene &scene = context_.scene();
-  const std::optional<MapItem> &selection = context_.selection();
 
-  // Acted on after the rows, which read the document.
+  // Acted on after the rows, which read the document. Removing and
+  // duplicating act on the whole selection, after selecting the item alone
+  // when it isn't part of it.
   std::optional<MapItem> clicked;
+  bool adding = false;
   std::optional<MapItem> framed;
   std::optional<MapItem> removed;
   std::optional<MapItem> duplicated;
-  if (selection && ImGui::Shortcut(ImGuiKey_Delete)) {
-    removed = selection;
+  if (!context_.selection().empty() && ImGui::Shortcut(ImGuiKey_Delete)) {
+    removed = context_.selection().front();
   }
-  if (selection && ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_D)) {
-    duplicated = selection;
+  if (!context_.selection().empty() && ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_D)) {
+    duplicated = context_.selection().front();
   }
   const auto row = [&](MapItem item, const ui::TreeRow &tree_row) {
     ImGui::PushID(static_cast<int>(item.index));
     if (ui::treeRow("item", tree_row).clicked) {
       clicked = item;
+      adding = ImGui::GetIO().KeyShift || ImGui::GetIO().KeyCtrl;
     }
     if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
       framed = item;
@@ -378,9 +422,11 @@ void MapView::drawOutliner(const ImGuiWindowClass &window_class) {
   if (brush_group.open) {
     for (size_t index = 0; index < document.brushes.size(); ++index) {
       const MapItem item{.kind = MapItem::Kind::Brush, .index = index};
-      const std::string label = brushLabel(document.brushes[index], index);
+      const world::Brush &brush = document.brushes[index];
+      const std::string label = brushLabel(brush, index);
+      const ui::Color color = world::brushError(brush) ? ui::Color::Error : ui::Color::Warning;
       row(item,
-          {.label = label, .icon = ui::icon::kBrush, .icon_color = ui::Color::Warning, .selected = item == selection});
+          {.label = label, .icon = ui::icon::kBrush, .icon_color = color, .selected = context_.isSelected(item)});
     }
     ui::treePop();
   }
@@ -404,7 +450,10 @@ void MapView::drawOutliner(const ImGuiWindowClass &window_class) {
         color = ui::Color::TextMuted;
       }
       row(item,
-          {.label = scene.name(index), .icon = ui::icon::kEntity, .icon_color = color, .selected = item == selection});
+          {.label = scene.name(index),
+           .icon = ui::icon::kEntity,
+           .icon_color = color,
+           .selected = context_.isSelected(item)});
     }
   }
   if (entity_group.open) {
@@ -412,14 +461,20 @@ void MapView::drawOutliner(const ImGuiWindowClass &window_class) {
   }
 
   if (removed) {
-    context_.select(removed);
+    if (!context_.isSelected(*removed)) {
+      context_.select(removed);
+    }
     context_.removeSelected();
   }
   if (duplicated) {
-    context_.select(duplicated);
+    if (!context_.isSelected(*duplicated)) {
+      context_.select(duplicated);
+    }
     context_.duplicateSelected();
   }
-  if (clicked) {
+  if (clicked && adding) {
+    context_.toggle(*clicked);
+  } else if (clicked) {
     context_.select(clicked);
   }
   if (framed) {

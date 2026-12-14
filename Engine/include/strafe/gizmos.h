@@ -7,6 +7,7 @@
 #include "strafe/renderer/camera.h"
 
 #include <cstdint>
+#include <span>
 #include <string_view>
 
 namespace strafe {
@@ -87,6 +88,9 @@ public:
   // A line with a cone at the end, pointing at to.
   static void arrow(Vec3 from, Vec3 to, const GizmoStyle &style = {});
   static void point(Vec3 position, const GizmoStyle &style = {});
+  // Filled, as a fan from the first corner, so it suits convex polygons. The
+  // style's thickness is ignored.
+  static void polygon(std::span<const Vec3> corners, const GizmoStyle &style = {});
   // Lined up with the world's axes.
   static void box(Vec3 min, Vec3 max, const GizmoStyle &style = {});
   // Around the transform's origin, turned and scaled with it.

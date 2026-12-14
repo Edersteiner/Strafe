@@ -52,7 +52,7 @@ void World::initialize(const ecs::ComponentRegistry &components, FileWatcher &wa
 void World::shutdown() {
   unwatchFiles();
   entities_.clear();
-  map_ = {};
+  setMap({});
   placements_.clear();
   requested_.reset();
   state_requests_.clear();
@@ -73,7 +73,7 @@ World::Requests World::loadRequested() {
       for (Placement &placement : read_map->placements) {
         placement.entity = spawn(entities_, placement.values, placement.definition);
       }
-      map_ = std::move(read_map->map);
+      setMap(std::move(read_map->map));
       placements_ = std::move(read_map->placements);
       watchFiles(map_.path, read_map->definitions);
       log::info("Loaded map {} with {} entities", path, entities_.size());
@@ -178,7 +178,7 @@ World::Changes World::update(Loaded loaded) {
       }
     }
   }
-  map_ = std::move(loaded.map);
+  setMap(std::move(loaded.map));
   placements_ = std::move(loaded.placements);
   watchFiles(map_.path, loaded.definitions);
   return changes;
@@ -281,7 +281,7 @@ bool World::restore(SaveFile save, const std::string &source) {
           source, changes.changed, changes.added, changes.removed);
     }
   } else {
-    map_ = {};
+    setMap({});
     placements_.clear();
     unwatchFiles();
   }
@@ -308,14 +308,11 @@ void World::unwatchFiles() {
   watches_.clear();
 }
 
-void World::drawBrushes() const {
-  const renderer::MeshId cube = Renderer::primitive(renderer::Primitive::Cube);
-  for (const Brush &brush : map_.brushes) {
-    const renderer::MaterialId material = Resources::get(brush.material);
-    if (material.valid()) {
-      Renderer::draw({.mesh = cube, .material = material, .transform = brush.transform().toMatrix()});
-    }
-  }
+void World::setMap(Map map) {
+  map_ = std::move(map);
+  brush_meshes_.build(map_.brushes);
 }
+
+void World::drawBrushes() const { brush_meshes_.draw(); }
 
 } // namespace strafe::world
