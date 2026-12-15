@@ -27,6 +27,12 @@ target("Strafe")
       add_defines("STRAFE_DEBUG", { public = true })
     end
 
+-- Checks the brush geometry: xmake run BrushTests
+target("BrushTests")
+    set_kind("binary")
+    add_deps("Strafe")
+    add_files("tests/brush_tests.cpp")
+
 -- Turns a target into a Strafe app:
 --
 --   target("Week5")

@@ -1,0 +1,9 @@
+{
+  "shader": "lava",
+  "params": {
+    "albedo": "assets/textures/sbs/lava.png",
+    "sampler": "NearestRepeat",
+    "warp": 0.01,
+    "waves": 2.58
+  }
+}

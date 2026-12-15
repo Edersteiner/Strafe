@@ -328,6 +328,10 @@ ShaderCompiler::~ShaderCompiler() { shutdown(); }
 
 void ShaderCompiler::addSearchPath(std::string search_path) {
   search_paths_.insert(search_paths_.begin(), std::move(search_path));
+  // A session reads its search paths only when it's created.
+  if (session_) {
+    resetSession();
+  }
 }
 
 bool ShaderCompiler::initialize(std::vector<std::string> search_paths) {

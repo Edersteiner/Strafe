@@ -1,0 +1,1 @@
+{"parent": "assets/materials/model.material", "params": {"albedo": "assets/textures/sbs/rust_plate.png", "tint": [0.45, 0.37, 0.33, 1]}}

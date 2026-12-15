@@ -5,6 +5,7 @@
 #include "map/brush_gizmos.h"
 #include "map/map_inspector.h"
 #include "map/tools/brush_tool.h"
+#include "map/tools/clip_tool.h"
 #include "map/tools/entity_tool.h"
 #include "map/tools/select_tool.h"
 
@@ -105,6 +106,7 @@ MapView::MapView(EditorApp &app, std::string path)
     : app_(app), key_(keyOf(path)), context_(std::move(path)), view_id_{ImHashStr(key_.c_str())} {
   tools_.push_back(std::make_unique<SelectTool>());
   tools_.push_back(std::make_unique<BrushTool>());
+  tools_.push_back(std::make_unique<ClipTool>());
   tools_.push_back(std::make_unique<EntityTool>());
   tool_ = tools_.front().get();
   frameSelected();

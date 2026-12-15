@@ -10,9 +10,10 @@ using namespace strafe;
 
 namespace {
 
-constexpr std::array<std::string_view, 2> kMaps{
+constexpr std::array<std::string_view, 3> kMaps{
     "assets/maps/keep.map",
     "assets/maps/crypt.map",
+    "assets/maps/forge.map",
 };
 
 size_t currentIndex() {

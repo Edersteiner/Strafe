@@ -499,18 +499,16 @@
     },
     {
       "vertices": [
-        [5.5, 0.0, 3.5],
-        [6.5, 0.0, 3.5],
-        [5.5, 6.0, 3.5],
-        [6.5, 6.0, 3.5],
-        [5.5, 0.0, 4.5],
-        [6.5, 0.0, 4.5],
-        [5.5, 6.0, 4.5],
-        [6.5, 6.0, 4.5]
+        [4.125, 0.0, 4.5],
+        [4.125, 6.0, 4.5],
+        [4.125, 0.0, 3.75],
+        [4.125, 6.0, 3.75],
+        [4.5750003, 6.0, 4.5],
+        [4.5750003, 0.0, 4.5]
       ],
       "faces": [
         {
-          "vertices": [1, 3, 7, 5],
+          "vertices": [2, 0, 1, 3],
           "material": "assets/materials/brushes/pillar.material",
           "u": [0.0, 0.0, 1.0],
           "v": [0.0, -1.0, 0.0],
@@ -518,43 +516,35 @@
           "scale": [2.0, 2.0]
         },
         {
-          "vertices": [0, 4, 6, 2],
-          "material": "assets/materials/brushes/pillar.material",
-          "u": [0.0, 0.0, 1.0],
-          "v": [0.0, -1.0, 0.0],
-          "offset": [0.0, 0.0],
-          "scale": [2.0, 2.0]
-        },
-        {
-          "vertices": [2, 6, 7, 3],
+          "vertices": [3, 1, 4],
           "material": "assets/materials/brushes/pillar.material",
           "u": [1.0, 0.0, 0.0],
           "v": [0.0, 0.0, 1.0],
-          "offset": [0.0, 0.0],
+          "offset": [0.6875, 0.0],
           "scale": [2.0, 2.0]
         },
         {
-          "vertices": [0, 1, 5, 4],
+          "vertices": [5, 0, 2],
           "material": "assets/materials/brushes/pillar.material",
           "u": [1.0, 0.0, 0.0],
           "v": [0.0, 0.0, 1.0],
-          "offset": [0.0, 0.0],
+          "offset": [0.6875, 0.0],
           "scale": [2.0, 2.0]
         },
         {
-          "vertices": [4, 5, 7, 6],
+          "vertices": [4, 1, 0, 5],
           "material": "assets/materials/brushes/pillar.material",
           "u": [1.0, 0.0, 0.0],
           "v": [0.0, -1.0, 0.0],
-          "offset": [0.0, 0.0],
+          "offset": [0.6875, 0.0],
           "scale": [2.0, 2.0]
         },
         {
-          "vertices": [0, 2, 3, 1],
+          "vertices": [5, 2, 3, 4],
           "material": "assets/materials/brushes/pillar.material",
-          "u": [1.0, 0.0, 0.0],
+          "u": [0.0, 0.0, -1.0],
           "v": [0.0, -1.0, 0.0],
-          "offset": [0.0, 0.0],
+          "offset": [0.25, 0.0],
           "scale": [2.0, 2.0]
         }
       ]
@@ -866,6 +856,471 @@
           "v": [0.0, -1.0, 0.0],
           "offset": [0.0, 0.0],
           "scale": [1.5, 1.5]
+        }
+      ]
+    },
+    {
+      "vertices": [
+        [3.0620403, 1.0619901, -3.39504],
+        [2.602929, 1.4071121, -3.6414826],
+        [4.6394672, 1.4454265, -3.5050998],
+        [4.648613, 1.454749, -3.510697],
+        [3.1608915, 0.9668576, -2.3428092],
+        [3.7256372, 1.1348424, -2.7904553],
+        [2.4389715, 2.063633, -4.1570444],
+        [2.628409, 2.4262729, -4.391412],
+        [2.3749616, 1.9316688, -4.047023],
+        [3.26946, 2.6818407, -2.007621],
+        [2.298194, 1.6286126, -3.4416385],
+        [2.519792, 1.4276211, -1.6715542]
+      ],
+      "faces": [
+        {
+          "vertices": [2, 0, 6, 7, 3],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [-1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [1.3812817, 0.0],
+          "scale": [1.9999998, 2.0]
+        },
+        {
+          "vertices": [6, 0, 1, 8],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [-1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [1.3812817, 0.0],
+          "scale": [1.9999998, 2.0]
+        },
+        {
+          "vertices": [9, 3, 7],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [3.2651653, 1.3812817],
+          "scale": [1.9999998, 1.9999998]
+        },
+        {
+          "vertices": [10, 1, 0, 4, 11],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [-1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [3.2651653, 1.3812817],
+          "scale": [1.9999998, 1.9999998]
+        },
+        {
+          "vertices": [5, 0, 2],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [-1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [3.2651653, 0.0],
+          "scale": [1.9999998, 2.0]
+        },
+        {
+          "vertices": [4, 0, 5],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [-1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [3.2651653, 0.0],
+          "scale": [1.9999998, 2.0]
+        },
+        {
+          "vertices": [8, 1, 10],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [-3.0151653, 0.0],
+          "scale": [1.9999998, 2.0]
+        },
+        {
+          "vertices": [4, 5, 2, 3, 9, 11],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.22788593, 0.3517958],
+          "scale": [1.9999998, 1.9999998]
+        },
+        {
+          "vertices": [9, 7, 6, 8, 10, 11],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.58448446, 0.39198214],
+          "scale": [1.9999998, 1.9999998]
+        }
+      ]
+    },
+    {
+      "vertices": [
+        [7.125, 0.0, 2.875],
+        [7.125, 6.0, 2.875],
+        [7.125, 6.0, 3.2499998],
+        [7.125, 0.0, 3.2499998],
+        [6.75, 6.0, 2.875],
+        [6.75, 0.0, 2.875]
+      ],
+      "faces": [
+        {
+          "vertices": [0, 1, 2, 3],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.3125, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [2, 1, 4],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [-0.3125, 0.3125],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [5, 0, 3],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [-0.3125, 0.3125],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [4, 1, 0, 5],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [-0.3125, 0.0],
+          "scale": [2.0, 2.0]
+        },
+        {
+          "vertices": [4, 5, 3, 2],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.625, 0.0],
+          "scale": [2.0, 2.0]
+        }
+      ]
+    },
+    {
+      "vertices": [
+        [4.424063, 2.2833004, -3.0668032],
+        [3.6377401, 0.74371254, -1.5987859],
+        [4.4100466, 2.2696743, -3.0667183],
+        [4.4127407, 2.2833004, -3.069712],
+        [3.5111053, 0.86953545, -2.0678945],
+        [3.8611293, 1.3927674, -2.45681],
+        [3.140604, 0.70045793, -0.27506667],
+        [2.8202317, 2.2833004, -1.3002574],
+        [3.042136, 0.589457, -0.59016484],
+        [2.820232, 0.78396416, -1.3002577],
+        [3.2627735, 1.1054215, 0.11587584],
+        [3.8426394, 1.0891026, -0.2983138],
+        [5.3940887, 2.2833006, -1.4064918],
+        [3.6377735, 2.2833004, -0.00912416],
+        [5.1304145, 1.9212922, -1.2181531],
+        [4.8096304, 1.5075492, -0.98902154]
+      ],
+      "faces": [
+        {
+          "vertices": [3, 0, 2],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [-1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [1.3812817, 0.0],
+          "scale": [1.9999998, 2.0]
+        },
+        {
+          "vertices": [10, 6, 11],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [-1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [1.2045051, 0.0],
+          "scale": [1.9999998, 2.0]
+        },
+        {
+          "vertices": [12, 0, 3, 7, 13],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [3.2651653, 1.3812817],
+          "scale": [1.9999998, 1.9999998]
+        },
+        {
+          "vertices": [9, 4, 1, 8],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [-1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [3.2651653, 1.3812817],
+          "scale": [1.9999998, 1.9999998]
+        },
+        {
+          "vertices": [5, 2, 0, 12, 14],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [-1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [3.2651653, 0.0],
+          "scale": [1.9999998, 2.0]
+        },
+        {
+          "vertices": [14, 15, 1, 4, 5],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [-1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [3.2651653, 0.0],
+          "scale": [1.9999998, 2.0]
+        },
+        {
+          "vertices": [6, 8, 1, 15, 11],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [-1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [1.1085342, 0.0],
+          "scale": [1.9999998, 2.0]
+        },
+        {
+          "vertices": [7, 3, 2, 5, 4, 9],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.28485608, 0.3517958],
+          "scale": [1.9999998, 1.9999998]
+        },
+        {
+          "vertices": [13, 7, 10],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.4001289, 0.29472852],
+          "scale": [1.9999998, 1.9999998]
+        },
+        {
+          "vertices": [9, 8, 6, 10, 7],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.4001289, 0.29472852],
+          "scale": [1.9999998, 1.9999998]
+        },
+        {
+          "vertices": [13, 10, 11],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.368613, 0.5445514],
+          "scale": [1.9999998, 1.9999998]
+        },
+        {
+          "vertices": [13, 11, 15],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.368613, 0.5445514],
+          "scale": [1.9999998, 1.9999998]
+        },
+        {
+          "vertices": [15, 14, 12, 13],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.368613, 0.5445514],
+          "scale": [1.9999998, 1.9999998]
+        }
+      ]
+    },
+    {
+      "vertices": [
+        [2.4753914, 0.53979707, 0.35954338],
+        [1.6452157, 1.1467034, 0.21364915],
+        [1.7963312, 0.7035915, 0.045743227],
+        [1.3148055, 2.2833004, 0.5807718],
+        [3.2213519, 2.2484243, 1.8083258],
+        [3.1882923, 2.1015706, 1.7025352],
+        [2.765604, 0.70045793, 0.34993333],
+        [3.2283757, 2.2833004, 1.8308022],
+        [2.4452317, 2.2833004, -0.67525744],
+        [2.667136, 0.589457, 0.03483516],
+        [2.445232, 0.78396416, -0.6752577]
+      ],
+      "faces": [
+        {
+          "vertices": [4, 1, 2, 0, 5],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [1.2045051, 0.0],
+          "scale": [1.9999998, 2.0]
+        },
+        {
+          "vertices": [5, 0, 6],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [-1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [1.2045051, 0.0],
+          "scale": [1.9999998, 2.0]
+        },
+        {
+          "vertices": [3, 7, 8],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [3.2651653, 1.3812817],
+          "scale": [1.9999998, 1.9999998]
+        },
+        {
+          "vertices": [9, 0, 2, 10],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [-1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [3.2651653, 1.3812817],
+          "scale": [1.9999998, 1.9999998]
+        },
+        {
+          "vertices": [1, 4, 7, 3],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [3.5303302, 0.0],
+          "scale": [1.9999998, 2.0]
+        },
+        {
+          "vertices": [6, 0, 9],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [-1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [1.1085342, 0.0],
+          "scale": [1.9999998, 2.0]
+        },
+        {
+          "vertices": [2, 1, 3, 8, 10],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [0.0, 0.0, 1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.28485608, 0.3517958],
+          "scale": [1.9999998, 1.9999998]
+        },
+        {
+          "vertices": [6, 9, 10, 8, 7, 4, 5],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [0.0, 0.0, -1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.8529012, 0.29472852],
+          "scale": [1.9999998, 1.9999998]
+        }
+      ]
+    },
+    {
+      "vertices": [
+        [1.4205065, 0.9135538, -0.5989615],
+        [0.53524315, 2.063981, -3.5946207],
+        [-0.23022342, 1.6220386, -2.7107368],
+        [-0.013716459, 1.7470391, -0.4000759],
+        [1.3372574, 1.2964264, -2.2761402],
+        [1.6439152, 1.391644, -0.16135085],
+        [1.996341, 1.0834557, -0.32925677],
+        [0.78947294, 2.2107608, 0.2057718],
+        [1.3885673, 2.0363345, -3.2864447],
+        [1.1273997, 2.4058628, -3.4189684],
+        [1.4916131, 1.9029284, -3.2143269],
+        [1.7684507, 2.775974, -1.0502574],
+        [1.842434, 1.6117384, -2.7080073],
+        [2.518119, 1.4775109, -1.0502577]
+      ],
+      "faces": [
+        {
+          "vertices": [8, 1, 9],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [-1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [1.3812817, 0.0],
+          "scale": [1.9999998, 2.0]
+        },
+        {
+          "vertices": [1, 8, 10],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [-1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [1.3812817, 0.0],
+          "scale": [1.9999998, 2.0]
+        },
+        {
+          "vertices": [5, 0, 6],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [1.2045051, 0.0],
+          "scale": [1.9999998, 2.0]
+        },
+        {
+          "vertices": [1, 2, 3, 7, 11, 9],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [3.2651653, 1.3812817],
+          "scale": [1.9999998, 1.9999998]
+        },
+        {
+          "vertices": [6, 0, 4, 12, 13],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [-1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [3.2651653, 1.3812817],
+          "scale": [1.9999998, 1.9999998]
+        },
+        {
+          "vertices": [3, 0, 5, 7],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [3.5303302, 0.0],
+          "scale": [1.9999998, 2.0]
+        },
+        {
+          "vertices": [2, 0, 3],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [-1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [3.5303302, 0.0],
+          "scale": [1.9999998, 2.0]
+        },
+        {
+          "vertices": [4, 0, 2],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [-1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [3.5303302, 0.0],
+          "scale": [1.9999998, 2.0]
+        },
+        {
+          "vertices": [2, 1, 4],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [-1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [-3.0151653, 0.0],
+          "scale": [1.9999998, 2.0]
+        },
+        {
+          "vertices": [4, 1, 10, 12],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [-1.0, 0.0, 0.0],
+          "v": [0.0, 0.0, 1.0],
+          "offset": [-3.0151653, 0.0],
+          "scale": [1.9999998, 2.0]
+        },
+        {
+          "vertices": [11, 7, 5, 6, 13],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [1.0, 0.0, 0.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.22788593, 0.3517958],
+          "scale": [1.9999998, 1.9999998]
+        },
+        {
+          "vertices": [13, 12, 10, 8, 9, 11],
+          "material": "assets/materials/brushes/pillar.material",
+          "u": [0.0, 0.0, -1.0],
+          "v": [0.0, -1.0, 0.0],
+          "offset": [0.5998712, 0.39198214],
+          "scale": [1.9999998, 1.9999998]
         }
       ]
     }

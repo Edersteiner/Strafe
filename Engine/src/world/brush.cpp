@@ -6,9 +6,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <iterator>
 #include <limits>
 #include <map>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <utility>
@@ -22,11 +24,6 @@ namespace {
 // as on it.
 constexpr float kPlaneTolerance = 1e-3f;
 constexpr float kParallel = 1e-8f;
-
-struct Plane {
-  Vec3 normal;
-  float distance = 0.0f;
-};
 
 Plane planeOf(const Brush &brush, const BrushFace &face) {
   const Vec3 normal = faceNormal(brush, face);
@@ -75,12 +72,38 @@ struct HullFace {
   std::vector<uint32_t> corners;
 };
 
+// Whether two sets of points on hull planes, sorted, are the same face: they
+// share three points that aren't on one line. Different faces of a convex
+// solid only share an edge.
+bool sameFace(std::span<const uint32_t> a, std::span<const uint32_t> b, std::span<const Vec3> points) {
+  std::vector<uint32_t> shared;
+  std::ranges::set_intersection(a, b, std::back_inserter(shared));
+  if (shared.size() < 3) {
+    return false;
+  }
+  const Vec3 start = points[shared[0]];
+  const Vec3 along = normalize(points[shared[1]] - start);
+  return std::ranges::any_of(shared | std::views::drop(2), [&](uint32_t index) {
+    return length(cross(points[index] - start, along)) > kPlaneTolerance;
+  });
+}
+
 // The faces of the points' convex hull, or empty when the points are flat or
 // one of them isn't a corner. Brushes have a few dozen points at most, so
 // trying every three of them for a plane that has all the others behind it
 // is quick enough.
+//
+// Corners of a face that's slightly out of flat give planes that tilt a
+// little differently, so planes are matched by the points on them, not by
+// how they face. Otherwise one face would come out as several overlapping
+// ones.
 std::optional<std::vector<HullFace>> convexHull(std::span<const Vec3> points) {
-  std::vector<Plane> planes;
+  struct Candidate {
+    Vec3 normal;
+    // Sorted.
+    std::vector<uint32_t> points;
+  };
+  std::vector<Candidate> candidates;
   const auto count = static_cast<uint32_t>(points.size());
   for (uint32_t a = 0; a < count; ++a) {
     for (uint32_t b = a + 1; b < count; ++b) {
@@ -106,29 +129,44 @@ std::optional<std::vector<HullFace>> convexHull(std::span<const Vec3> points) {
           normal = -normal;
           distance = -distance;
         }
-        const bool known = std::ranges::any_of(planes, [&](const Plane &plane) {
-          return dot(plane.normal, normal) > 1.0f - 1e-5f && std::abs(plane.distance - distance) < kPlaneTolerance;
-        });
-        if (!known) {
-          planes.push_back({.normal = normal, .distance = distance});
+        Candidate candidate{.normal = normal};
+        for (uint32_t index = 0; index < count; ++index) {
+          if (std::abs(dot(normal, points[index]) - distance) <= kPlaneTolerance) {
+            candidate.points.push_back(index);
+          }
+        }
+        candidates.push_back(std::move(candidate));
+      }
+    }
+  }
+  // Joined until no two are the same face, since a join can make a candidate
+  // match one it didn't before.
+  bool joined = true;
+  while (joined) {
+    joined = false;
+    for (size_t first = 0; first < candidates.size() && !joined; ++first) {
+      for (size_t second = first + 1; second < candidates.size() && !joined; ++second) {
+        if (sameFace(candidates[first].points, candidates[second].points, points)) {
+          std::vector<uint32_t> both;
+          std::ranges::set_union(candidates[first].points, candidates[second].points, std::back_inserter(both));
+          candidates[first].points = std::move(both);
+          candidates.erase(candidates.begin() + static_cast<std::ptrdiff_t>(second));
+          joined = true;
         }
       }
     }
   }
-  if (planes.size() < 4) {
+  if (candidates.size() < 4) {
     return std::nullopt;
   }
 
   std::vector<HullFace> faces;
   std::vector<bool> corner(points.size(), false);
-  for (const Plane &plane : planes) {
-    HullFace face{.normal = plane.normal};
+  for (const Candidate &plane : candidates) {
+    HullFace face{.normal = plane.normal, .corners = plane.points};
     Vec3 center;
-    for (uint32_t index = 0; index < count; ++index) {
-      if (std::abs(dot(plane.normal, points[index]) - plane.distance) <= kPlaneTolerance) {
-        face.corners.push_back(index);
-        center += points[index];
-      }
+    for (const uint32_t index : face.corners) {
+      center += points[index];
     }
     center /= static_cast<float>(face.corners.size());
     // Sorted by angle around the normal, which runs counterclockwise seen
@@ -161,6 +199,16 @@ std::optional<std::vector<HullFace>> convexHull(std::span<const Vec3> points) {
     }
     for (const uint32_t index : face.corners) {
       corner[index] = true;
+    }
+    // From every corner, which a join may have tilted from the first plane.
+    Vec3 sum;
+    for (size_t index = 0; index < face.corners.size(); ++index) {
+      const Vec3 p = points[face.corners[index]];
+      const Vec3 q = points[face.corners[(index + 1) % face.corners.size()]];
+      sum += Vec3((p.y - q.y) * (p.z + q.z), (p.z - q.z) * (p.x + q.x), (p.x - q.x) * (p.y + q.y));
+    }
+    if (length(sum) > kParallel) {
+      face.normal = normalize(sum);
     }
     faces.push_back(std::move(face));
   }
@@ -462,6 +510,154 @@ std::optional<Reshaped> transformVertices(
     reshaped.brush.faces.push_back(std::move(face));
   }
   return reshaped;
+}
+
+namespace {
+
+// The polygons a split puts on one side, by point index, and their sources.
+struct SplitSide {
+  std::vector<std::vector<uint32_t>> polygons;
+  std::vector<size_t> sources;
+};
+
+// The side's polygons as a brush, keeping the points it uses in their order.
+SplitPiece pieceOf(
+    const Brush &brush, const SplitSide &side, std::span<const Vec3> points, const BrushFace &cap) {
+  std::vector<bool> used(points.size(), false);
+  for (const std::vector<uint32_t> &polygon : side.polygons) {
+    for (const uint32_t point : polygon) {
+      used[point] = true;
+    }
+  }
+  SplitPiece piece;
+  std::vector<uint32_t> index_of(points.size(), 0);
+  for (size_t point = 0; point < points.size(); ++point) {
+    if (used[point]) {
+      index_of[point] = static_cast<uint32_t>(piece.brush.vertices.size());
+      piece.brush.vertices.push_back(points[point]);
+    }
+  }
+  for (size_t index = 0; index < side.polygons.size(); ++index) {
+    const size_t source = side.sources[index];
+    BrushFace face = source == kCapFace ? cap : brush.faces[source];
+    face.vertices.clear();
+    for (const uint32_t point : side.polygons[index]) {
+      face.vertices.push_back(index_of[point]);
+    }
+    piece.brush.faces.push_back(std::move(face));
+    piece.sources.push_back(source);
+  }
+  return piece;
+}
+
+SplitPiece wholeBrush(const Brush &brush) {
+  SplitPiece piece{.brush = brush};
+  for (size_t face = 0; face < brush.faces.size(); ++face) {
+    piece.sources.push_back(face);
+  }
+  return piece;
+}
+
+} // namespace
+
+BrushSplit split(const Brush &brush, const Plane &plane, const BrushFace &cap) {
+  // Distances past the tolerance count, and the rest are on the plane.
+  std::vector<float> sides;
+  bool in_front = false;
+  bool behind = false;
+  for (const Vec3 vertex : brush.vertices) {
+    const float distance = dot(plane.normal, vertex) - plane.distance;
+    sides.push_back(std::abs(distance) <= kPlaneTolerance ? 0.0f : distance);
+    in_front = in_front || distance > kPlaneTolerance;
+    behind = behind || distance < -kPlaneTolerance;
+  }
+  if (!behind) {
+    return {.front = wholeBrush(brush)};
+  }
+  if (!in_front) {
+    return {.back = wholeBrush(brush)};
+  }
+
+  // The brush's corners, then where edges cross the plane, each made once so
+  // the faces on both sides of an edge share it.
+  std::vector<Vec3> points = brush.vertices;
+  std::map<std::pair<uint32_t, uint32_t>, uint32_t> crossings;
+  std::vector<uint32_t> on_plane;
+  for (uint32_t vertex = 0; vertex < sides.size(); ++vertex) {
+    if (sides[vertex] == 0.0f) {
+      on_plane.push_back(vertex);
+    }
+  }
+  const auto crossing = [&](uint32_t a, uint32_t b) {
+    const std::pair key{std::min(a, b), std::max(a, b)};
+    const auto [found, added] = crossings.try_emplace(key, static_cast<uint32_t>(points.size()));
+    if (added) {
+      // From the lower index, so both faces along the edge get the same point.
+      const float t = sides[key.first] / (sides[key.first] - sides[key.second]);
+      points.push_back(points[key.first] + ((points[key.second] - points[key.first]) * t));
+      on_plane.push_back(found->second);
+    }
+    return found->second;
+  };
+
+  SplitSide front;
+  SplitSide back;
+  for (size_t face_index = 0; face_index < brush.faces.size(); ++face_index) {
+    const std::vector<uint32_t> &corners = brush.faces[face_index].vertices;
+    std::vector<uint32_t> front_polygon;
+    std::vector<uint32_t> back_polygon;
+    for (size_t corner = 0; corner < corners.size(); ++corner) {
+      const uint32_t a = corners[corner];
+      const uint32_t b = corners[(corner + 1) % corners.size()];
+      if (sides[a] >= 0.0f) {
+        front_polygon.push_back(a);
+      }
+      if (sides[a] <= 0.0f) {
+        back_polygon.push_back(a);
+      }
+      if ((sides[a] > 0.0f && sides[b] < 0.0f) || (sides[a] < 0.0f && sides[b] > 0.0f)) {
+        const uint32_t point = crossing(a, b);
+        front_polygon.push_back(point);
+        back_polygon.push_back(point);
+      }
+    }
+    // A face touching the plane along an edge leaves two points on its other
+    // side, which aren't a face.
+    if (front_polygon.size() >= 3) {
+      front.polygons.push_back(std::move(front_polygon));
+      front.sources.push_back(face_index);
+    }
+    if (back_polygon.size() >= 3) {
+      back.polygons.push_back(std::move(back_polygon));
+      back.sources.push_back(face_index);
+    }
+  }
+
+  // The cap goes counterclockwise around the normal, which is outward for the
+  // back piece. The front piece's runs the other way.
+  const Vec3 across = std::abs(plane.normal.x) < 0.9f ? Vec3(1.0f, 0.0f, 0.0f) : Vec3(0.0f, 1.0f, 0.0f);
+  const Vec3 a = normalize(cross(across, plane.normal));
+  const Vec3 b = cross(plane.normal, a);
+  Vec3 center;
+  for (const uint32_t point : on_plane) {
+    center += points[point];
+  }
+  center /= static_cast<float>(on_plane.size());
+  const auto angle = [&](uint32_t point) {
+    const Vec3 offset = points[point] - center;
+    return std::atan2(dot(offset, b), dot(offset, a));
+  };
+  std::ranges::sort(on_plane, [&](uint32_t first, uint32_t second) { return angle(first) < angle(second); });
+  back.polygons.push_back(on_plane);
+  back.sources.push_back(kCapFace);
+  std::ranges::reverse(on_plane);
+  front.polygons.push_back(on_plane);
+  front.sources.push_back(kCapFace);
+
+  BrushFace front_cap = cap;
+  front_cap.u = -cap.u;
+  front_cap.offset.x = -cap.offset.x;
+  return {.front = pieceOf(brush, front, points, front_cap), .back = pieceOf(brush, back, points, cap)};
 }
 
 std::optional<std::string> brushError(const Brush &brush) {

@@ -16,11 +16,13 @@
 #include <imgui.h>
 #include <imgui_stdlib.h>
 
+#include <array>
 #include <cfloat>
 #include <cmath>
 #include <filesystem>
 #include <format>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -111,6 +113,51 @@ void showBrushError(const world::Brush &brush) {
   }
 }
 
+// The texture buttons, each done to every face on its own. True when one was
+// pressed.
+bool textureActions(MapDocument &document, std::span<const FaceRef> faces) {
+  bool pressed = false;
+  const auto button = [&](const char *label, const char *tooltip, const auto &apply) {
+    if (ImGui::Button(label)) {
+      for (const FaceRef ref : faces) {
+        world::Brush &brush = document.brushes[ref.brush];
+        apply(brush, brush.faces[ref.face]);
+      }
+      pressed = true;
+    }
+    ImGui::SetItemTooltip("%s", tooltip);
+  };
+  const auto align = [](world::TextureAxes (*axes)(Vec3)) {
+    return [axes](const world::Brush &brush, world::BrushFace &face) {
+      const world::TextureAxes aligned = axes(world::faceNormal(brush, face));
+      face.u = aligned.u;
+      face.v = aligned.v;
+    };
+  };
+  button(
+      "Align to world", "Projects each face's texture along the world axis the face points most along",
+      align(world::worldAxes));
+  ImGui::SameLine();
+  button("Align to face", "Lays each texture flat on its face, so slopes don't stretch it", align(world::faceAxes));
+  button("Fit", "Scales each face's texture so one repeat covers the face", world::fitTexture);
+  ImGui::SameLine();
+  button(
+      "Start at corner", "Moves each face's texture so a repeat starts at the face's bottom left corner",
+      world::startAtCorner);
+  return pressed;
+}
+
+// Every face of the brushes.
+std::vector<FaceRef> facesOf(const MapDocument &document, std::span<const size_t> brushes) {
+  std::vector<FaceRef> faces;
+  for (const size_t brush : brushes) {
+    for (size_t face = 0; face < document.brushes[brush].faces.size(); ++face) {
+      faces.push_back({.brush = brush, .face = face});
+    }
+  }
+  return faces;
+}
+
 // One material for every face of the brushes, showing the first face's.
 void inspectBrushMaterial(MapEditContext &context, MapDocument &document, const std::vector<size_t> &brushes) {
   const world::Brush &shown = document.brushes[brushes.front()];
@@ -133,14 +180,19 @@ void inspectBrush(MapEditContext &context, MapDocument &document, size_t index) 
   ui::heading(brushLabel(brush, index));
   ImGui::Spacing();
   inspectBrushMaterial(context, document, {index});
+  ImGui::Spacing();
+  const std::array brushes{index};
+  if (textureActions(document, facesOf(document, brushes))) {
+    context.edited(true, true);
+  }
 
   ImGui::Spacing();
   const Vec3 size = world::bounds(brush).size();
   ui::textMuted(std::format("{} faces, {:g} x {:g} x {:g}", brush.faces.size(), size.x, size.y, size.z));
   showBrushError(brush);
   ui::textHelp(
-      "The material goes on every face. Click a face, edge or vertex of the brush in the viewport to select it, "
-      "and shift click to add more.");
+      "The material and the texture buttons apply to every face. Click a face, edge or vertex of the brush in the "
+      "viewport to select it, and shift click to add more.");
 }
 
 // Several whole items, with one material for the brushes among them.
@@ -165,6 +217,10 @@ void inspectItems(MapEditContext &context, MapDocument &document) {
   ImGui::Spacing();
   if (!brushes.empty()) {
     inspectBrushMaterial(context, document, brushes);
+    ImGui::Spacing();
+    if (textureActions(document, facesOf(document, brushes))) {
+      context.edited(true, true);
+    }
     ImGui::Spacing();
   }
   ui::textHelp(
@@ -227,30 +283,9 @@ void inspectFaces(MapEditContext &context, MapDocument &document, const std::vec
   }
 
   ImGui::Spacing();
-  const auto align = [&](const char *label, const char *tooltip, world::TextureAxes (*axes)(Vec3)) {
-    if (ImGui::Button(label)) {
-      each([&](world::Brush &brush, world::BrushFace &face) {
-        const world::TextureAxes aligned = axes(world::faceNormal(brush, face));
-        face.u = aligned.u;
-        face.v = aligned.v;
-      });
-      result |= {.changed = true, .finished = true};
-    }
-    ImGui::SetItemTooltip("%s", tooltip);
-  };
-  align("Align to world", "Projects the texture along the world axis the face points most along", world::worldAxes);
-  ImGui::SameLine();
-  align("Align to face", "Lays the texture flat on the face, so slopes don't stretch it", world::faceAxes);
-  const auto place = [&](const char *label, const char *tooltip, void (*apply)(const world::Brush &, world::BrushFace &)) {
-    if (ImGui::Button(label)) {
-      each([&](world::Brush &brush, world::BrushFace &face) { apply(brush, face); });
-      result |= {.changed = true, .finished = true};
-    }
-    ImGui::SetItemTooltip("%s", tooltip);
-  };
-  place("Fit", "Scales the texture so one repeat covers the face", world::fitTexture);
-  ImGui::SameLine();
-  place("Start at corner", "Moves the texture so a repeat starts at the face's bottom left corner", world::startAtCorner);
+  if (textureActions(document, faces)) {
+    result |= {.changed = true, .finished = true};
+  }
   context.edited(result.changed, result.finished);
 
   showBrushError(shown_brush);

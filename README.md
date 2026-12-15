@@ -54,7 +54,7 @@ Tested on Linux and Windows.
 
 ## Layout
 
-- `Engine/` is the engine, built as a static library.
+- `Engine/` is the engine, built as a static library, with tests in `Engine/tests/`.
 - `Editor/` is the editor, an app built on the engine. It never links a game,
   and reads what a game has from the `.gamedata` file each of its builds writes.
 - `Games/<Name>/` holds one app each, linked against the engine. Create a new one
@@ -72,6 +72,7 @@ xmake f -m debug    # or -m release
 xmake
 xmake run Week5     # or any other app in Games/
 xmake run Editor    # then open a game's folder, like Games/Week5
+xmake run BrushTests  # checks the brush geometry
 ```
 
 Debug builds turn on the validation layers if they're installed. Release builds

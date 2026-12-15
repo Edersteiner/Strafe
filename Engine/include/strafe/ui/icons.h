@@ -75,6 +75,8 @@ inline constexpr const char *kHouse = "\xEE\x8B\x82";
 inline constexpr const char *kSelect = "\xEE\x87\x9C";
 // A brush in a map. Phosphor "wall", U+E688.
 inline constexpr const char *kBrush = "\xEE\x9A\x88";
+// Cutting brushes in two. Phosphor "scissors", U+EAE0.
+inline constexpr const char *kClip = "\xEE\xAB\xA0";
 // Moving with handles. Phosphor "arrows-out-cardinal", U+E0A4.
 inline constexpr const char *kMove = "\xEE\x82\xA4";
 // Turning with handles. Phosphor "arrow-clockwise", U+E036.

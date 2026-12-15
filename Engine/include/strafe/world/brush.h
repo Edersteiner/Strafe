@@ -7,6 +7,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <span>
 #include <string>
@@ -52,6 +53,12 @@ struct BrushBounds {
 
   Vec3 center() const { return (min + max) * 0.5f; }
   Vec3 size() const { return max - min; }
+};
+
+// The points p with dot(normal, p) == distance. The normal is normalized.
+struct Plane {
+  Vec3 normal;
+  float distance = 0.0f;
 };
 
 // Where a ray enters a brush.
@@ -115,6 +122,32 @@ struct Reshaped {
 std::optional<Reshaped> transformVertices(
     const Brush &brush, std::span<const uint32_t> vertices, Vec3 pivot, const Transform &transform,
     bool texture_lock);
+
+// Stands for the face along the plane in SplitPiece::sources.
+inline constexpr size_t kCapFace = std::numeric_limits<size_t>::max();
+
+// One side of a split brush.
+struct SplitPiece {
+  Brush brush;
+  // For each face, the index of the split brush's face it's part of, or
+  // kCapFace for the face along the plane.
+  std::vector<size_t> sources;
+};
+
+struct BrushSplit {
+  // Where the plane's normal points.
+  std::optional<SplitPiece> front;
+  std::optional<SplitPiece> back;
+};
+
+// The brush cut in two by the plane. A side is empty when no corner is past
+// the plane on it by more than a millimetre, and the other side is then the
+// whole brush. The back piece's face along the plane copies cap, which faces
+// along the normal. The front piece's faces the other way, so it copies cap
+// with u reversed, which keeps the texture where it is and reading the right
+// way round. The other faces keep their materials and mappings, and corners
+// keep their order.
+BrushSplit split(const Brush &brush, const Plane &plane, const BrushFace &cap);
 
 // Why the brush can't be drawn, or empty when it's fine: a face with fewer
 // than three corners or one out of range, a texture axis or scale of zero, or
