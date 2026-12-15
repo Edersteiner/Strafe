@@ -61,13 +61,22 @@ struct BrushHit {
 };
 
 // Lined up with the world's axes, projected along the axis the face points
-// most along. Floors run along X and Z, and walls run down as the world goes
-// up, so textures stand upright.
+// most along. Seen from outside, u runs right and v runs down, so textures
+// read the right way round. Walls run down as the world goes up, so textures
+// stand upright, and floors and ceilings run down towards +Z.
 TextureAxes worldAxes(Vec3 normal);
 // In the face's own plane, so a sloped face doesn't stretch its texture.
 TextureAxes faceAxes(Vec3 normal);
 
-// An axis aligned box, each face mapped with worldAxes.
+// Moves the face's texture so a repeat starts at its bottom left corner, as
+// seen along its u and v axes.
+void startAtCorner(const Brush &brush, BrushFace &face);
+// Scales the face's texture so one repeat covers it, from its bottom left
+// corner. A face too thin along an axis keeps its scale along it.
+void fitTexture(const Brush &brush, BrushFace &face);
+
+// An axis aligned box, each face mapped with worldAxes and started at its
+// corner, so the box shows whole repeats wherever it is.
 Brush boxBrush(Vec3 min, Vec3 max, MaterialHandle material, Vec2 scale = Vec2(1.0f));
 
 // Outward and normalized. Zero for a face without area.

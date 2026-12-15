@@ -19,4 +19,10 @@ struct Image {
 // when it can't be loaded, and not tried again.
 Image engineImage(std::string_view relative_path);
 
+// A small copy of an image file by content path, like
+// "engine:textures/prototype/dark/grid.png", for pickers. A few load each
+// frame, so it's invalid until its turn comes, and after logging when the
+// file can't be loaded. One not drawn for a while is freed.
+Image thumbnail(std::string_view path);
+
 } // namespace strafe::ui

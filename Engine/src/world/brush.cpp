@@ -172,15 +172,38 @@ std::optional<std::vector<HullFace>> convexHull(std::span<const Vec3> points) {
 
 } // namespace
 
+namespace {
+
+// How far along u and v a face's corners reach, in metres.
+struct FaceSpan {
+  Vec2 min{std::numeric_limits<float>::max()};
+  Vec2 max{-std::numeric_limits<float>::max()};
+};
+
+FaceSpan spanOf(const Brush &brush, const BrushFace &face) {
+  FaceSpan span;
+  for (const uint32_t corner : face.vertices) {
+    if (corner < brush.vertices.size()) {
+      const Vec2 at{dot(brush.vertices[corner], face.u), dot(brush.vertices[corner], face.v)};
+      span.min = {std::min(span.min.x, at.x), std::min(span.min.y, at.y)};
+      span.max = {std::max(span.max.x, at.x), std::max(span.max.y, at.y)};
+    }
+  }
+  return span;
+}
+
+} // namespace
+
 TextureAxes worldAxes(Vec3 normal) {
   const Vec3 n{std::abs(normal.x), std::abs(normal.y), std::abs(normal.z)};
+  // Right as seen from outside is the normal crossed with down.
   if (n.y >= n.x && n.y >= n.z) {
-    return {.u = {1.0f, 0.0f, 0.0f}, .v = {0.0f, 0.0f, 1.0f}};
+    return {.u = {normal.y >= 0.0f ? 1.0f : -1.0f, 0.0f, 0.0f}, .v = {0.0f, 0.0f, 1.0f}};
   }
   if (n.x >= n.z) {
-    return {.u = {0.0f, 0.0f, 1.0f}, .v = {0.0f, -1.0f, 0.0f}};
+    return {.u = {0.0f, 0.0f, normal.x >= 0.0f ? -1.0f : 1.0f}, .v = {0.0f, -1.0f, 0.0f}};
   }
-  return {.u = {1.0f, 0.0f, 0.0f}, .v = {0.0f, -1.0f, 0.0f}};
+  return {.u = {normal.z >= 0.0f ? 1.0f : -1.0f, 0.0f, 0.0f}, .v = {0.0f, -1.0f, 0.0f}};
 }
 
 TextureAxes faceAxes(Vec3 normal) {
@@ -215,8 +238,22 @@ Brush boxBrush(Vec3 min, Vec3 max, MaterialHandle material, Vec2 scale) {
     const TextureAxes axes = worldAxes(faceNormal(brush, face));
     face.u = axes.u;
     face.v = axes.v;
+    startAtCorner(brush, face);
   }
   return brush;
+}
+
+void startAtCorner(const Brush &brush, BrushFace &face) {
+  const FaceSpan span = spanOf(brush, face);
+  const Vec2 offset{-span.min.x / face.scale.x, -span.max.y / face.scale.y};
+  face.offset = offset - Vec2(std::floor(offset.x), std::floor(offset.y));
+}
+
+void fitTexture(const Brush &brush, BrushFace &face) {
+  const FaceSpan span = spanOf(brush, face);
+  const Vec2 size = span.max - span.min;
+  face.scale = {size.x > kPlaneTolerance ? size.x : face.scale.x, size.y > kPlaneTolerance ? size.y : face.scale.y};
+  startAtCorner(brush, face);
 }
 
 Vec3 faceNormal(const Brush &brush, const BrushFace &face) {

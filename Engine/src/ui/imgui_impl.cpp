@@ -17,9 +17,13 @@
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_vulkan.h>
+#include <stb_image.h>
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <fstream>
 #include <iterator>
 #include <optional>
@@ -51,15 +55,38 @@ struct RetiredTexture {
 // registration never outlives the image it points at.
 constexpr uint64_t kViewTextureKeepFrames = 60;
 
+// A file's small copy for pickers. Tried says it was loaded or failed, so a
+// file that can't load isn't tried every frame.
+struct Thumbnail {
+  Image image;
+  VkDescriptorSet set = VK_NULL_HANDLE;
+  std::optional<renderer::TextureId> texture;
+  uint64_t last_used_frame = 0;
+  bool tried = false;
+};
+
+// Pixels along a thumbnail's longer side.
+constexpr uint32_t kThumbnailSize = 128;
+// Decoding a full image takes milliseconds, so a picker full of new files
+// fills in over a few frames instead of stalling one.
+constexpr int kThumbnailLoadsPerFrame = 4;
+constexpr uint64_t kThumbnailKeepFrames = 600;
+// Past this many, the least recently drawn one makes room for a new one.
+constexpr size_t kMaxThumbnails = 256;
+
 // The font atlas's, and room for the views shown in ImGui: a few a frame, and
 // the registrations a resize retired until frames in flight are done with them.
-constexpr uint32_t kDescriptorPoolSize = IMGUI_IMPL_VULKAN_MINIMUM_SAMPLED_IMAGE_POOL_SIZE + 64;
+// Then the thumbnails, with as many again for those retired.
+constexpr uint32_t kDescriptorPoolSize =
+    IMGUI_IMPL_VULKAN_MINIMUM_SAMPLED_IMAGE_POOL_SIZE + 64 + (2 * static_cast<uint32_t>(kMaxThumbnails));
 
 struct ViewTextures {
   renderer::Renderer *renderer = nullptr;
   std::unordered_map<uint32_t, ViewTexture> views;
+  std::unordered_map<std::string, Thumbnail> thumbnails;
   std::vector<RetiredTexture> retired;
   uint64_t frame = 0;
+  int thumbnail_loads = 0;
 };
 
 ViewTextures &viewTextures() {
@@ -72,11 +99,28 @@ void retire(VkDescriptorSet set) {
   textures.retired.push_back({.set = set, .free_after_frame = textures.frame + gfx::FrameRing::kMaxFramesInFlight});
 }
 
+void forgetThumbnail(Thumbnail &thumbnail) {
+  if (thumbnail.set != VK_NULL_HANDLE) {
+    retire(thumbnail.set);
+  }
+  if (thumbnail.texture) {
+    viewTextures().renderer->destroyTexture(*thumbnail.texture);
+  }
+}
+
 // Once a frame: frees what no frame in flight can use any more, and retires
-// views nothing asked for lately.
+// views and thumbnails nothing asked for lately.
 void updateViewTextures() {
   ViewTextures &textures = viewTextures();
   ++textures.frame;
+  textures.thumbnail_loads = 0;
+  std::erase_if(textures.thumbnails, [&](auto &entry) {
+    const bool unused = textures.frame - entry.second.last_used_frame > kThumbnailKeepFrames;
+    if (unused) {
+      forgetThumbnail(entry.second);
+    }
+    return unused;
+  });
   std::erase_if(textures.views, [&](const auto &entry) {
     const bool unused = textures.frame - entry.second.last_used_frame > kViewTextureKeepFrames;
     if (unused) {
@@ -93,11 +137,16 @@ void updateViewTextures() {
   });
 }
 
-// With the GPU idle, before the backend goes.
+// With the GPU idle, before the backend goes. The renderer frees the textures.
 void freeViewTextures() {
   ViewTextures &textures = viewTextures();
   for (const auto &[id, texture] : textures.views) {
     ImGui_ImplVulkan_RemoveTexture(texture.set);
+  }
+  for (const auto &[path, thumbnail] : textures.thumbnails) {
+    if (thumbnail.set != VK_NULL_HANDLE) {
+      ImGui_ImplVulkan_RemoveTexture(thumbnail.set);
+    }
   }
   for (const RetiredTexture &texture : textures.retired) {
     ImGui_ImplVulkan_RemoveTexture(texture.set);
@@ -147,6 +196,82 @@ std::optional<EngineImage> loadEngineImage(const std::string &relative_path) {
   };
 }
 
+// The image averaged down so its longer side is at most kThumbnailSize.
+renderer::TextureData shrunk(const stbi_uc *pixels, uint32_t width, uint32_t height) {
+  constexpr uint32_t kChannels = 4;
+  const uint32_t longer = std::max(width, height);
+  const uint32_t out_width = longer > kThumbnailSize ? std::max(1U, width * kThumbnailSize / longer) : width;
+  const uint32_t out_height = longer > kThumbnailSize ? std::max(1U, height * kThumbnailSize / longer) : height;
+  renderer::TextureData data{.width = out_width, .height = out_height};
+  data.rgba.resize(static_cast<size_t>(out_width) * out_height * kChannels);
+  for (uint32_t y = 0; y < out_height; ++y) {
+    const uint32_t y0 = y * height / out_height;
+    const uint32_t y1 = std::max(y0 + 1, (y + 1) * height / out_height);
+    for (uint32_t x = 0; x < out_width; ++x) {
+      const uint32_t x0 = x * width / out_width;
+      const uint32_t x1 = std::max(x0 + 1, (x + 1) * width / out_width);
+      std::array<uint32_t, kChannels> sum{};
+      for (uint32_t sy = y0; sy < y1; ++sy) {
+        for (uint32_t sx = x0; sx < x1; ++sx) {
+          const stbi_uc *pixel = pixels + ((static_cast<size_t>(sy) * width + sx) * kChannels);
+          for (uint32_t c = 0; c < kChannels; ++c) {
+            sum[c] += pixel[c];
+          }
+        }
+      }
+      const uint32_t count = (y1 - y0) * (x1 - x0);
+      std::byte *out = data.rgba.data() + ((static_cast<size_t>(y) * out_width + x) * kChannels);
+      for (uint32_t c = 0; c < kChannels; ++c) {
+        out[c] = static_cast<std::byte>(sum[c] / count);
+      }
+    }
+  }
+  return data;
+}
+
+void loadThumbnail(const std::string &path, Thumbnail &thumbnail) {
+  thumbnail.tried = true;
+  int width = 0;
+  int height = 0;
+  int file_channels = 0;
+  const std::string file = utils::contentPath(path);
+  const std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> pixels(
+      stbi_load(file.c_str(), &width, &height, &file_channels, 4), &stbi_image_free);
+  if (!pixels) {
+    log::error("Can't show {}: {}", path, stbi_failure_reason());
+    return;
+  }
+  const renderer::TextureData data =
+      shrunk(pixels.get(), static_cast<uint32_t>(width), static_cast<uint32_t>(height));
+  // Linear for the same reason as engine images: ImGui draws the file's bytes.
+  renderer::Renderer &renderer = *viewTextures().renderer;
+  thumbnail.texture = renderer.createTexture(data, renderer::ColorSpace::Linear);
+  if (!thumbnail.texture) {
+    return;
+  }
+  thumbnail.set =
+      ImGui_ImplVulkan_AddTexture(renderer.textureView(*thumbnail.texture), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+  thumbnail.image = {
+      .texture = reinterpret_cast<ImTextureID>(thumbnail.set),
+      .size = {static_cast<float>(data.width), static_cast<float>(data.height)}};
+}
+
+// Frees the least recently drawn thumbnail not drawn this frame, if any.
+void makeRoomForThumbnail() {
+  ViewTextures &textures = viewTextures();
+  auto oldest = textures.thumbnails.end();
+  for (auto it = textures.thumbnails.begin(); it != textures.thumbnails.end(); ++it) {
+    if (it->second.last_used_frame != textures.frame &&
+        (oldest == textures.thumbnails.end() || it->second.last_used_frame < oldest->second.last_used_frame)) {
+      oldest = it;
+    }
+  }
+  if (oldest != textures.thumbnails.end()) {
+    forgetThumbnail(oldest->second);
+    textures.thumbnails.erase(oldest);
+  }
+}
+
 // With the GPU idle, before the backend goes. The renderer frees the textures.
 void freeEngineImages() {
   for (const auto &[path, image] : engineImages()) {
@@ -166,6 +291,28 @@ Image engineImage(std::string_view relative_path) {
   if (found == images.end()) {
     found = images.emplace(key, loadEngineImage(key).value_or(EngineImage{})).first;
   }
+  return found->second.image;
+}
+
+Image thumbnail(std::string_view path) {
+  ViewTextures &textures = viewTextures();
+  const std::string key(path);
+  auto found = textures.thumbnails.find(key);
+  if (found == textures.thumbnails.end()) {
+    if (textures.thumbnail_loads >= kThumbnailLoadsPerFrame) {
+      return {};
+    }
+    if (textures.thumbnails.size() >= kMaxThumbnails) {
+      makeRoomForThumbnail();
+      if (textures.thumbnails.size() >= kMaxThumbnails) {
+        return {};
+      }
+    }
+    ++textures.thumbnail_loads;
+    found = textures.thumbnails.emplace(key, Thumbnail{}).first;
+    loadThumbnail(key, found->second);
+  }
+  found->second.last_used_frame = textures.frame;
   return found->second.image;
 }
 

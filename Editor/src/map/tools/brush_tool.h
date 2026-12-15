@@ -47,10 +47,7 @@ private:
   float height_ = 0.0f;
 
   // By the path faces take it by. Empty leaves new faces without one.
-  std::string material_;
-  // The picker's .material files, found again each time it opens.
-  std::vector<std::string> files_;
-  ImGuiTextFilter filter_;
+  std::string material_{"engine:materials/prototype/dark/grid.material"};
 };
 
 } // namespace strafe::editor

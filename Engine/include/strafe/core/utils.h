@@ -15,13 +15,17 @@ std::string basePath();
 // with a separator.
 const std::string &contentRoot();
 void setContentRoot(std::string root);
-// A path relative to the content root, like "assets/models/crate.glb".
+// A path relative to the content root, like "assets/models/crate.glb", or
+// with kEnginePrefix relative to the engine root, like
+// "engine:materials/prototype/dark/grid.material".
 std::string contentPath(std::string_view relative_path);
 
 // Where the engine's own files are, like shaders/ and fonts/: the engine/
 // folder staged next to the executable. Ends with a separator.
 const std::string &engineRoot();
 void setEngineRoot(std::string root);
+// Starts a content path that names one of the engine's own files.
+inline constexpr std::string_view kEnginePrefix = "engine:";
 
 std::vector<std::string_view> split(std::string_view s, char delim = ' ');
 

@@ -3,6 +3,7 @@
 #include "core/folders.h"
 #include "map/map_edit_context.h"
 #include "map/picking.h"
+#include "ui/widgets/file_grid.h"
 
 #include "strafe/core/types/vec4.h"
 #include "strafe/gizmos.h"
@@ -24,7 +25,8 @@ namespace {
 constexpr ImVec4 kGhostAccent = ui::color(ui::Color::Accent, 0.7f);
 constexpr Vec4 kGhostColor{kGhostAccent.x, kGhostAccent.y, kGhostAccent.z, kGhostAccent.w};
 constexpr float kParallel = 1e-6f;
-// Metres one repeat of a new face's texture covers.
+// Metres one repeat of a new face's texture covers. A prototype texture is a
+// 2 m tile whose centre lines split it into 1 m squares.
 constexpr float kTextureScale = 2.0f;
 
 float snapped(float value, float grid) { return grid > 0.0f ? std::round(value / grid) * grid : value; }
@@ -48,23 +50,10 @@ void BrushTool::drawSettings(MapEditContext & /*context*/, const Project & /*pro
   ImGui::TextUnformatted("Material");
   ImGui::SameLine();
   ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
-  const std::string preview = material_.empty() ? "None" : std::filesystem::path(material_).filename().string();
-  if (ImGui::BeginCombo("##material", preview.c_str(), ImGuiComboFlags_HeightLarge)) {
-    if (ImGui::IsWindowAppearing()) {
-      files_ = findFiles(resources::Traits<resources::Material>::kExtensions);
-      filter_.Clear();
-      ImGui::SetKeyboardFocusHere();
-    }
-    filter_.Draw("##filter", -FLT_MIN);
-    if (ImGui::Selectable("None", material_.empty())) {
-      material_.clear();
-    }
-    for (const std::string &file : files_) {
-      if (filter_.PassFilter(file.c_str()) && ImGui::Selectable(file.c_str(), file == material_)) {
-        material_ = file;
-      }
-    }
-    ImGui::EndCombo();
+  const std::string preview = material_.empty() ? "None" : fileLabel(material_);
+  if (std::optional<std::string> chosen = fileGridCombo(
+          "##material", preview.c_str(), material_, resources::Traits<resources::Material>::kExtensions)) {
+    material_ = std::move(*chosen);
   }
   ImGui::SetItemTooltip("%s", material_.empty() ? "The material of a new brush's faces" : material_.c_str());
 }

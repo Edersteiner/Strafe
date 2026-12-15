@@ -1,6 +1,7 @@
 #include "ui/widgets/inspector.h"
 
 #include "core/folders.h"
+#include "ui/widgets/file_grid.h"
 
 #include "strafe/core/json.h"
 #include "strafe/core/json_value.h"
@@ -562,9 +563,8 @@ InspectResult editHandle(const gamedata::Type &type, Value &value) {
     path_value = value.find("path");
   }
   const auto *path = path_value != nullptr ? std::get_if<std::string>(&path_value->data) : nullptr;
-  // The file's name fits a narrow column better, and the tooltip has the path.
-  const std::string preview =
-      path != nullptr && !path->empty() ? std::filesystem::path(*path).filename().string() : "None";
+  // A short name fits a narrow column better, and the tooltip has the path.
+  const std::string preview = path != nullptr && !path->empty() ? fileLabel(*path) : "None";
 
   // Found again whenever a picker opens, so new files show up.
   static std::vector<std::string> files;
@@ -581,8 +581,14 @@ InspectResult editHandle(const gamedata::Type &type, Value &value) {
     }
     result = instant(true);
   };
-  if (ImGui::BeginCombo("##value", preview.c_str(), ImGuiComboFlags_HeightLarge)) {
-    const std::optional<ResourcePaths> paths = resourcePaths(type.resource);
+  const std::optional<ResourcePaths> paths = resourcePaths(type.resource);
+  if (paths && showsThumbnails(paths->extensions)) {
+    if (std::optional<std::string> chosen = fileGridCombo(
+            "##value", preview.c_str(), path != nullptr ? std::string_view(*path) : std::string_view(),
+            paths->extensions, paths->builtins)) {
+      choose(*chosen);
+    }
+  } else if (ImGui::BeginCombo("##value", preview.c_str(), ImGuiComboFlags_HeightLarge)) {
     if (ImGui::IsWindowAppearing()) {
       files = paths ? findFiles(paths->extensions) : std::vector<std::string>{};
       filter.Clear();

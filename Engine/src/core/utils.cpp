@@ -59,7 +59,12 @@ const std::string &engineRoot() { return engineRootSlot(); }
 
 void setEngineRoot(std::string root) { engineRootSlot() = withSeparator(std::move(root)); }
 
-std::string contentPath(std::string_view relative_path) { return contentRoot() + std::string(relative_path); }
+std::string contentPath(std::string_view relative_path) {
+  if (relative_path.starts_with(kEnginePrefix)) {
+    return engineRoot() + std::string(relative_path.substr(kEnginePrefix.size()));
+  }
+  return contentRoot() + std::string(relative_path);
+}
 
 std::vector<std::string_view> split(std::string_view s, char delim) {
   std::vector<std::string_view> out;

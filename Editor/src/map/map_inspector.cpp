@@ -241,6 +241,16 @@ void inspectFaces(MapEditContext &context, MapDocument &document, const std::vec
   align("Align to world", "Projects the texture along the world axis the face points most along", world::worldAxes);
   ImGui::SameLine();
   align("Align to face", "Lays the texture flat on the face, so slopes don't stretch it", world::faceAxes);
+  const auto place = [&](const char *label, const char *tooltip, void (*apply)(const world::Brush &, world::BrushFace &)) {
+    if (ImGui::Button(label)) {
+      each([&](world::Brush &brush, world::BrushFace &face) { apply(brush, face); });
+      result |= {.changed = true, .finished = true};
+    }
+    ImGui::SetItemTooltip("%s", tooltip);
+  };
+  place("Fit", "Scales the texture so one repeat covers the face", world::fitTexture);
+  ImGui::SameLine();
+  place("Start at corner", "Moves the texture so a repeat starts at the face's bottom left corner", world::startAtCorner);
   context.edited(result.changed, result.finished);
 
   showBrushError(shown_brush);

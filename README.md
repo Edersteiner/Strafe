@@ -81,8 +81,9 @@ Shaders are compiled at startup. The engine's shaders come from `Engine/shaders/
 and an app's own from its `shaders/` folder, both copied next to the app's
 binary on every build along with its `assets/`.
 
-Engine files like fonts, the icons and the logo are copied to each app's output
-folder.
+Engine files like fonts, the icons, the logo and the built-in materials are
+copied to each app's output folder. Games and maps name the engine's files with
+`engine:`, like `engine:materials/prototype/dark/grid.material`.
 
 Debug builds read the engine's and the app's files from their source folders
 instead, named in `.strafe-sources.json` next to the binary, so edits to them

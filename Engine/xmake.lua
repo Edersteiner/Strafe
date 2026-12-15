@@ -41,6 +41,8 @@ target("Strafe")
 --   engine/shaders/  the engine's Slang library and materials
 --   engine/fonts/    the UI font and its license
 --   engine/images/   images for the UI, like the logo
+--   engine/materials/ and engine/textures/
+--                    built-in materials games can use, like the prototype set
 --   shaders/         the app's own shaders, searched first
 --   assets/          the app's assets
 -- The app's shaders/ and assets/ sit next to its xmake.lua and are optional.
@@ -70,6 +72,8 @@ rule("strafe.app")
         { path.join(os.projectdir(), "Engine", "shaders"), path.join(outdir, "engine", "shaders") },
         { path.join(os.projectdir(), "Engine", "fonts"), path.join(outdir, "engine", "fonts") },
         { path.join(os.projectdir(), "Engine", "images"), path.join(outdir, "engine", "images") },
+        { path.join(os.projectdir(), "Engine", "materials"), path.join(outdir, "engine", "materials") },
+        { path.join(os.projectdir(), "Engine", "textures"), path.join(outdir, "engine", "textures") },
         { path.join(target:scriptdir(), "shaders"), path.join(outdir, "shaders") },
         { path.join(target:scriptdir(), "assets"), path.join(outdir, "assets") },
       }

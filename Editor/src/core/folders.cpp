@@ -3,6 +3,7 @@
 #include "strafe/core/utils.h"
 
 #include <algorithm>
+#include <array>
 #include <filesystem>
 #include <span>
 #include <string>
@@ -56,12 +57,19 @@ std::vector<FolderEntry> listFolder(const std::filesystem::path &folder) {
   return entries;
 }
 
-std::vector<std::string> findFiles(std::span<const std::string_view> extensions) {
-  std::vector<std::string> found;
-  const std::filesystem::path root = utils::contentRoot();
+namespace {
+
+// The engine folders holding files games can load, like its materials.
+constexpr std::array<std::string_view, 2> kEngineContent{"materials", "textures"};
+
+// Adds the files under folder with one of the extensions, as paths relative to
+// root after prefix.
+void addFiles(
+    const std::filesystem::path &root, const std::filesystem::path &folder, std::string_view prefix,
+    std::span<const std::string_view> extensions, std::vector<std::string> &found) {
   std::error_code error;
   auto entry = std::filesystem::recursive_directory_iterator(
-      root, std::filesystem::directory_options::skip_permission_denied, error);
+      folder, std::filesystem::directory_options::skip_permission_denied, error);
   for (; !error && entry != std::filesystem::recursive_directory_iterator(); entry.increment(error)) {
     const std::string name = entry->path().filename().string();
     std::error_code type_error;
@@ -73,11 +81,28 @@ std::vector<std::string> findFiles(std::span<const std::string_view> extensions)
     }
     const std::string extension = utils::toLower(entry->path().extension().string());
     if (std::ranges::find(extensions, extension) != extensions.end()) {
-      found.push_back(entry->path().lexically_relative(root).generic_string());
+      found.push_back(std::string(prefix) + entry->path().lexically_relative(root).generic_string());
     }
+  }
+}
+
+} // namespace
+
+std::vector<std::string> findFiles(std::span<const std::string_view> extensions) {
+  std::vector<std::string> found;
+  addFiles(utils::contentRoot(), utils::contentRoot(), "", extensions, found);
+  const std::filesystem::path engine = utils::engineRoot();
+  for (const std::string_view folder : kEngineContent) {
+    addFiles(engine, engine / folder, utils::kEnginePrefix, extensions, found);
   }
   std::ranges::sort(found);
   return found;
+}
+
+std::string fileLabel(std::string_view path) {
+  const std::filesystem::path file(path);
+  const std::filesystem::path folder = file.parent_path().filename();
+  return folder.empty() ? file.filename().string() : (folder / file.filename()).generic_string();
 }
 
 } // namespace strafe::editor

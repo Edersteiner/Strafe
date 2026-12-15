@@ -270,8 +270,6 @@ std::vector<std::string> materialShaders() {
   return names;
 }
 
-std::string fileName(std::string_view path) { return std::filesystem::path(path).filename().string(); }
-
 // A label cell of the source table, with its tooltip.
 void sourceLabel(const char *text, const char *help) {
   ImGui::TableNextRow();
@@ -554,7 +552,7 @@ void MaterialView::drawShaderCombo(const std::string *shader) {
 
 void MaterialView::drawParentCombo(const std::string *parent) {
   const bool set = parent != nullptr && !parent->empty();
-  const std::string preview = set ? fileName(*parent) : "None";
+  const std::string preview = set ? fileLabel(*parent) : "None";
   const bool open = ImGui::BeginCombo("##parent", preview.c_str(), ImGuiComboFlags_HeightLarge);
   if (set) {
     ImGui::SetItemTooltip("%s", parent->c_str());
@@ -636,7 +634,7 @@ void MaterialView::drawPreviewBar() {
     ImGui::SameLine();
   }
 
-  const std::string preview = primitive ? "Model..." : fileName(current);
+  const std::string preview = primitive ? "Model..." : fileLabel(current);
   ImGui::SetNextItemWidth(kModelComboWidth);
   if (!primitive) {
     ImGui::PushStyleColor(ImGuiCol_FrameBg, ui::color(ui::Color::Accent, 0.6f));
